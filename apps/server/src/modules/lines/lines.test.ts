@@ -14,6 +14,8 @@ import {
   parseGameEventPayload,
   POWER_RULES,
   RAIL_RULES,
+  roadSpeedPercent,
+  TRAVEL_RULES,
   TERRITORY_RULES,
   type Hex,
   type MapDetail,
@@ -61,7 +63,6 @@ const TEST_KEEPER = {
 };
 const ZONE = 'America/Denver';
 const START = '2026-10-02T18:00:00Z';
-const PLENTY = { timber: 80, stone: 80, glimmer: 6 };
 const DIRECTIONS: Hex[] = [
   { q: 1, r: 0 },
   { q: 1, r: -1 },
@@ -192,9 +193,6 @@ describe.skipIf(!url)('wires, rails and power (needs DATABASE_URL)', () => {
         set: { tendedAt: clock, strandedSince: null },
       });
   }
-  const strandedOf = async (tileId: string) =>
-    (await db.query.tileTending.findFirst({ where: (t, { eq }) => eq(t.tileId, tileId) }))
-      ?.strandedSince ?? null;
   const eventsOf = (mapId: string, type: string) =>
     db.query.gameEvents.findMany({
       where: (t, { and, eq }) => and(eq(t.mapId, mapId), eq(t.type, type)),
@@ -209,9 +207,6 @@ describe.skipIf(!url)('wires, rails and power (needs DATABASE_URL)', () => {
     for (const r of rows) total[r.itemId] = (total[r.itemId] ?? 0) + r.delta;
     return total;
   };
-  const negate = (items: Record<string, number>) =>
-    Object.fromEntries(Object.entries(items).map(([id, n]) => [id, -n]));
-
   /**
    * A straight line of tiles out from `who`'s Heart Seed: `line[k]` is k
    * steps away (`line[1]` is in the home ring). Every tile on it is plain
@@ -284,7 +279,7 @@ describe.skipIf(!url)('wires, rails and power (needs DATABASE_URL)', () => {
     const kid = await player();
     const mapId = await patch(server, kid);
     const [, ring] = await lineFrom(mapId, kid);
-    for (const step of [async () => undefined, () => makeWild(mapId)]) {
+    for (const step of [() => Promise.resolve(), () => makeWild(mapId)]) {
       await step();
       expect((await call(server, 'GET', `/maps/${mapId}/lines`, kid)).statusCode).toBe(404);
       for (const kind of ['wire', 'rail'] as const) {
@@ -485,8 +480,9 @@ describe.skipIf(!url)('wires, rails and power (needs DATABASE_URL)', () => {
     expect(removed).toHaveLength(2);
     expect(removed.every((p) => p.lost === 'captured' && p.userId === rival.id)).toBe(true);
     // Its Windmill went with the land: the Sorter is cut off from the capture's instant.
+    // At the capture's own instant (plan R2.2), never a later now().
     const row = await buildingRow(sorter);
-    expect(row?.unpoweredSince).not.toBeNull();
+    expect(row?.unpoweredSince).toEqual(clock);
     const [off] = await eventsOf(mapId, 'building.unpowered');
     expect(parseGameEventPayload('building.unpowered', off!.payload)).toMatchObject({
       userId: rival.id,
@@ -523,10 +519,54 @@ describe.skipIf(!url)('wires, rails and power (needs DATABASE_URL)', () => {
     const rail = RAIL_RULES.levels[0]!.speedPercent;
     expect(await speedOf()).toBe(Math.max(100, combinePercents([before, rail])));
     // A Path (slower than a Rail) on the same tile changes nothing.
+    expect(roadSpeedPercent(1, TRAVEL_RULES)!).toBeLessThan(rail);
     expect(
       (await call(server, 'POST', `/maps/${mapId}/roads`, kid, { q: node.q, r: node.r }))
         .statusCode,
     ).toBe(201);
     expect(await speedOf()).toBe(Math.max(100, combinePercents([before, rail])));
+  });
+
+  it('taking a Windmill down unpowers the Sorter it joined, at that instant', async () => {
+    const server = await start();
+    const kid = await player();
+    const mapId = await patch(server, kid);
+    await makeClockwork(mapId);
+    await give(mapId, kid, { parts: 40 });
+    const tiles = await lineFrom(mapId, kid);
+    for (const t of tiles.slice(2, 4)) await own(mapId, t, kid.id);
+    const windmill = await put(mapId, kid, tiles[2]!, 'windmill');
+    const sorter = await put(mapId, kid, tiles[3]!, 'sorter');
+    clock.setTime(clock.getTime() + HOUR_MS);
+    const res = await call(server, 'POST', `/maps/${mapId}/buildings/${windmill}/remove`, kid);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await buildingRow(sorter))?.unpoweredSince).toEqual(clock);
+    const [off] = await eventsOf(mapId, 'building.unpowered');
+    expect(parseGameEventPayload('building.unpowered', off!.payload)).toMatchObject({
+      buildingRowId: sorter,
+    });
+  });
+
+  it('claims along a rail, as far as its level reaches', async () => {
+    const server = await start();
+    const kid = await player();
+    const mapId = await patch(server, kid);
+    await makeClockwork(mapId);
+    await give(mapId, kid, { timber: 40, parts: 40 });
+    const granted = await call(server, 'POST', `/maps/${mapId}/dev/squishies`, kid, {
+      level: 20,
+      speciesId: 'emberbun',
+    });
+    expect(granted.statusCode, granted.body).toBe(201);
+    const tiles = await lineFrom(mapId, kid);
+    await own(mapId, tiles[2]!, kid.id);
+    const attack = (h: Hex) =>
+      call(server, 'POST', `/maps/${mapId}/attacks`, kid, { q: h.q, r: h.r });
+    // A Rail reaches 2 past its tile: line[4] is out of reach without it.
+    expect(RAIL_RULES.levels[0]!.reach).toBe(2);
+    expect((await attack(tiles[4]!)).statusCode).toBe(403);
+    expect((await line(server, kid, mapId, tiles[2]!, 'rail')).statusCode).toBe(201);
+    const claim = await attack(tiles[4]!);
+    expect(claim.statusCode, claim.body).toBe(201);
   });
 });
