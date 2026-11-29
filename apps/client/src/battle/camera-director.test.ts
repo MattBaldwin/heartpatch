@@ -1462,6 +1462,42 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
       }
     });
 
+    it('settles where the rise gives way on any iPad band: no flicker (round 5: a tall team on 0.2–0.68)', () => {
+      // The fight band's an estimate (the picker card's height and the iPad's size vary), so sweep it.
+      let cases = 0;
+      for (const ratio of [768 / 1024, 820 / 1180, 834 / 1194, 744 / 1133]) {
+        for (const top of [0.1, 0.2]) {
+          // Steps of 0.003: the flicker's windows were about 0.015 wide.
+          for (let bottom = 0.52; bottom <= 0.75 + 1e-9; bottom += 0.003) {
+            const band = { aspect: ratio, safe: { top, bottom } };
+            // The teams that rise far (the small and ordinary ones barely rise, and stay still).
+            for (const t of FIGHTS.slice(2)) {
+              const face = { ...bossFace(lowest, t.bossHeight), w: 0.8 };
+              const team = withTops(t.friends);
+              const director = new CameraDirector(homes, false, boss);
+              for (let now = 0; now < 5000; now += 1000 / 60)
+                director.shot(now, band.aspect, band.safe, fight.fit, face, team);
+              const rises: number[] = [];
+              const shifts: number[] = [];
+              let moving = 0;
+              for (let now = 5000; now <= 5500; now += 1000 / 60) {
+                const shot = director.shot(now, band.aspect, band.safe, fight.fit, face, team);
+                rises.push(director.rise);
+                shifts.push(shot.shift);
+                if (director.moving(now)) moving++;
+              }
+              const at = `${t.name}, ${ratio.toFixed(3)}, ${top}–${bottom.toFixed(3)}`;
+              expect(moving, at).toBe(0);
+              expect(Math.max(...rises) - Math.min(...rises), at).toBeLessThan(1e-3);
+              expect(Math.max(...shifts) - Math.min(...shifts), at).toBeLessThan(1e-3);
+              cases++;
+            }
+          }
+        }
+      }
+      expect(cases).toBeGreaterThan(1000);
+    }, 30_000); // about 1,300 bands, each 5.5 s at 60 fps: 2.6 s alone
+
     it('settles with the eyes in the band where the rise gives way (a short iPad band)', () => {
       const band = { name: 'iPad short', aspect: 820 / 1180, safe: { top: 0.2, bottom: 0.6 } };
       for (const t of FIGHTS) {

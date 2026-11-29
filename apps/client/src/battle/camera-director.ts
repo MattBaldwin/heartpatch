@@ -286,6 +286,9 @@ export function holdDrop(drop: number, floor: number): number {
 
 const NO_SHAKE = { x: 0, y: 0 } as const;
 
+/** How many refining steps a rise's giving way takes in a frame (each a linear step from the last). */
+const GIVE_STEPS = 4;
+
 /** A shake's offset `age` ms after it started: a quick wobble that dies away. */
 export function shakeOffset(
   amount: number,
@@ -580,22 +583,35 @@ export class CameraDirector {
     // the picker up) the rise gives way instead. That's checked against the furthest the slide
     // may go, not the eased slide, so the rise doesn't bleed away while the slide catches up.
     // The mouth may hide for the beat (DECISIONS, supervisor 59); the feet never go under the card.
+    const room = this.#config.riseRoom;
     let line = band.bottom;
     if (this.#rise > 0 && seen && !away) {
-      line -= roomOver(shot, team, this.#rise, this.#config.riseRoom);
-      // The furthest up the picture may slide: the boss's eyes at the band's top (`floor` below).
-      const most = safe.top - screenY(shot, face.x, face.high, face.z);
-      const sink = teamFeet(shot, team) + most - line;
-      if (sink > 0) {
-        const per = feetPerRise(shot, team) - facePerRise(shot, face);
-        const back = per > 0 ? Math.min(this.#rise, sink / per) : this.#rise;
+      line -= roomOver(shot, team, this.#rise, room);
+      // A few steps, each from where the last left it: the eyes, the feet and the line all move
+      // with the rise, and the line by the feet's own rate while the room is still the rise's
+      // (one linear step overshot to no rise there, and the held peak climbed back: a flicker).
+      let gave = false;
+      for (let i = 0; i < GIVE_STEPS && this.#rise > 0; i++) {
+        // The furthest up the picture may slide: the boss's eyes at the band's top (`floor` below).
+        const most = safe.top - screenY(shot, face.x, face.high, face.z);
+        const sink = teamFeet(shot, team) + most - line;
+        if (!(sink > 1e-6)) break;
+        const feetPer = feetPerRise(shot, team);
+        // Where the room stops being the rise's (`roomOver`): a step from above stops there,
+        // and the next one carries on with the line's own rate.
+        const kink = feetPer > 0 ? room / feetPer : 0;
+        const linePer = this.#rise * feetPer < room ? feetPer : 0;
+        const per = feetPer + linePer - facePerRise(shot, face);
+        let back = per > 0 ? Math.min(this.#rise, sink / per) : this.#rise;
+        if (linePer === 0 && this.#rise - back < kink) back = this.#rise - kink;
         this.#rise -= back;
-        // Settled where it gave way: `clearRise` asks again next frame.
-        this.#riseWant = Math.min(this.#riseWant, this.#rise);
         shot.position.y -= back;
         shot.target.y -= back;
-        line = band.bottom - roomOver(shot, team, this.#rise, this.#config.riseRoom);
+        line = band.bottom - roomOver(shot, team, this.#rise, room);
+        gave = true;
       }
+      // Settled where it gave way: `clearRise` asks again next frame.
+      if (gave) this.#riseWant = Math.min(this.#riseWant, this.#rise);
     }
     // The slide follows the rise's net change this frame (after any giving way).
     if (this.#rise !== rose) this.#drop -= (this.#rise - rose) * feetPerRise(shot, team);
