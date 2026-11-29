@@ -1,0 +1,1 @@
+C5b captures on 74466de (Chromium, iPhone 15 and iPad Pro 11, dev HUD hidden, tutorial bubble dismissed). *-scrolled.png scroll the tile card into view. The unpowered shots use a stubbed home reply. The Bench picture is blank until C5a lands its model.
