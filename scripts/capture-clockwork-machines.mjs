@@ -23,11 +23,16 @@ const devices = [
   ['ipadpro11', { width: 834, height: 1194 }, 2],
 ];
 // A wide view, a close-up on the first Keeper's land, and the same at night.
+const close = 'patch=clockwork&built=1&machines=1&tier=high&dist=7';
 const shots = [
   ['isle', 'patch=clockwork&lines=1&wind=1&built=1&machines=1&tier=high'],
   ['isle-night', 'patch=clockwork&lines=1&wind=1&built=1&machines=1&tier=high&night=1'],
-  ['isle-close', 'patch=clockwork&built=1&machines=1&tier=high&dist=9'],
-  ['isle-close-night', 'patch=clockwork&built=1&machines=1&tier=high&dist=9&night=1'],
+  // Two windmills, the Sorter working and without power, a Depot and a Bench.
+  ['machines', `${close}&focus=-8,-2`],
+  ['machines-night', `${close}&focus=-8,-2&night=1`],
+  // The Beacon, the Gift Wrapper, a Sorter without power and two more windmills.
+  ['beacon-wrapper', `${close}&focus=-10,8`],
+  ['beacon-wrapper-night', `${close}&focus=-10,8&night=1`],
 ];
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
