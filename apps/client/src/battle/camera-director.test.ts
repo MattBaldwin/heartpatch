@@ -1370,6 +1370,39 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
       }
     });
 
+    it("never sinks the team's feet under the band, frame by frame (a hop, the rise climbing)", () => {
+      // A notched iPhone with the picker up (the chromium e2e's band): the rise climbs
+      // fast and lowers the near feet faster than the picture's gentle slide brings them back.
+      const short = {
+        name: 'notched short',
+        aspect: 393 / 852,
+        safe: { top: 0.142, bottom: 0.8756 },
+      };
+      for (const step of [1000 / 60, 1000 / 8]) {
+        for (const band of [...BANDS, short]) {
+          for (const t of FIGHTS) {
+            const face = { ...bossFace(lowest, t.bossHeight), w: 0.8 };
+            const team = withTops(t.friends);
+            const hop = team.map((f, i) => (i === 1 ? { ...f, top: f.top! + 1.6 } : f));
+            const flat = new CameraDirector(homes, false, { ...boss, riseMax: 0 });
+            const director = new CameraDirector(homes, false, boss);
+            for (let now = 0; now <= 4000; now += step) {
+              const row = now >= 1500 ? hop : team;
+              flat.shot(now, band.aspect, band.safe, fight.fit, face, row);
+              director.shot(now, band.aspect, band.safe, fight.fit, face, row);
+              // Wherever the feet stand on the band without a rise, they still do with one.
+              const at = `${t.name}, ${band.name}, ${step.toFixed(0)} ms ${now.toFixed(0)}`;
+              if (flat.feet <= band.safe.bottom + 1e-6)
+                expect(director.feet, at).toBeLessThanOrEqual(
+                  band.safe.bottom + boss.feetSlack + 1e-3,
+                );
+            }
+            expect(director.rise).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    });
+
     it("counts a tuft, ears or horns over the head in a friend's top (topSpan)", () => {
       const tops = GAME_DATA.species.map((sp) => ({
         id: sp.id,

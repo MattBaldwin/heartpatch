@@ -169,6 +169,7 @@ export interface BattleCameraConfig {
   mouthClear: number;
   mouthWidth: number;
   riseMax: number;
+  feetSlack: number;
   sideKeep: number;
   narrowSheetFrom: number;
   feetRoom: number;
@@ -231,6 +232,11 @@ const BOSS_PROFILE = {
   mouthWidth: 0.55, // TUNE
   /** The most the boss camera ever rises to clear the mouth (world units; the aim is 4 up). */
   riseMax: 3, // TUNE
+  /**
+   * How far (a fraction of the screen height) a rise may leave the team's feet under the band
+   * while the picture's slide catches up (#190 PR 6b): past it the rise gives way.
+   */
+  feetSlack: 0.002, // TUNE: under the e2e's 0.005 tolerance
   /**
    * A push-in may close to this share of the distance that just fits the row's width (#190 PR 6b):
    * the fit already leaves a margin, so a small push never crops an end friend (an 18% windup push did).
@@ -317,6 +323,7 @@ export const BATTLE_CAMERA: BattleCamera = {
   mouthClear: 0,
   mouthWidth: 0.55, // inert here (riseMax 0): only the boss profile's is read
   riseMax: 0,
+  feetSlack: 0.002, // inert here (riseMax 0)
   /** Off: a push-in closes as far as it asks (only the boss fight keeps the row's width). */
   sideKeep: 0,
   /** From this window width (CSS px) the sheet is a centred card (battle.css), so the screen's bottom shows. */

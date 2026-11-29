@@ -24,9 +24,9 @@ export function cameraFor(boss: boolean): Readonly<BattleCameraConfig> {
 const BOSS_FIGHT_CAMERA: Readonly<BattleCameraConfig> = (() => {
   const { boss, ...base } = BATTLE_CAMERA;
   const { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift } = boss;
-  const { mouthClear, mouthWidth, riseMax, sideKeep } = boss;
+  const { mouthClear, mouthWidth, riseMax, feetSlack, sideKeep } = boss;
   const framing = { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift };
-  return { ...base, ...framing, mouthClear, mouthWidth, riseMax, sideKeep };
+  return { ...base, ...framing, mouthClear, mouthWidth, riseMax, feetSlack, sideKeep };
 })();
 
 export interface Point3 {
@@ -554,6 +554,24 @@ export class CameraDirector {
     if (Math.abs(this.#rise) < 1e-5) this.#rise = 0;
     shot.position.y += this.#rise - rose;
     shot.target.y += this.#rise - rose;
+    // A rise never sinks the team's feet under the band (#190 PR 6b): it lowers the near feet,
+    // so the picture slides with it in the same frame (the slide alone eases back gently, and
+    // a quick rise outran it mid-hit). Where the boss's eyes stop the slide (a short band: a
+    // notched iPhone with the picker up) the rise gives way instead; the mouth may hide for
+    // the beat (DECISIONS, supervisor 59), the feet never go under the card.
+    if (this.#rise !== rose) this.#drop -= (this.#rise - rose) * feetPerRise(shot, team);
+    if (this.#rise > 0 && seen && !away) {
+      // The furthest up the picture may slide: the boss's eyes at the band's top (`floor` below).
+      const most = safe.top - screenY(shot, face.x, face.high, face.z);
+      const sink = teamFeet(shot, team) + most - band.bottom - this.#config.feetSlack;
+      if (sink > 0) {
+        const per = feetPerRise(shot, team) - facePerRise(shot, face);
+        const back = per > 0 ? Math.min(this.#rise, sink / per) : this.#rise;
+        this.#rise -= back;
+        shot.position.y -= back;
+        shot.target.y -= back;
+      }
+    }
     if (face && seen) {
       high = screenY(shot, face.x, face.high, face.z);
       low = screenY(shot, face.x, face.low, face.z);
@@ -693,6 +711,40 @@ export function teamFeet(shot: CameraShot, team: readonly FacePoint[]): number {
     if (Number.isFinite(y)) feet = Math.max(feet, y);
   }
   return feet;
+}
+
+/**
+ * How far (screen height per world unit) the lowest of the `team`'s bodies
+ * drops on screen as the camera and its aim rise together: Δh / (2·depth·tan)
+ * at its front edge's depth. 0 with no team.
+ */
+function feetPerRise(shot: CameraShot, team: readonly FacePoint[]): number {
+  let feet = -Infinity;
+  let per = 0;
+  const tan = Math.tan(shot.fov / 2);
+  for (let i = 0; i < team.length; i++) {
+    const t = team[i];
+    if (!t) continue;
+    const r = t.r ?? 0;
+    const cx = shot.position.x - t.x;
+    const cz = shot.position.z - t.z;
+    const len = Math.hypot(cx, cz) || 1;
+    const x = t.x + (cx / len) * r;
+    const z = t.z + (cz / len) * r;
+    const y = screenY(shot, x, 0, z);
+    const depth = depthOf(shot, x, 0, z);
+    if (Number.isFinite(y) && y > feet && depth > 1e-6) {
+      feet = y;
+      per = 1 / (2 * depth * tan);
+    }
+  }
+  return per;
+}
+
+/** How far (screen height per world unit) the boss's eyes drop on screen as the camera rises. */
+function facePerRise(shot: CameraShot, face: FacePoint): number {
+  const depth = depthOf(shot, face.x, face.high, face.z);
+  return depth > 1e-6 ? 1 / (2 * depth * Math.tan(shot.fov / 2)) : 0;
 }
 
 /**
