@@ -798,7 +798,9 @@ export const BUILDINGS: Building[] = [
     slot: 'ring',
     wind: true,
     generator: true,
-    makes: { resource: 'spark', quantity: 1, seconds: 15 * 60 }, // TUNE: 4 an hour at wind 2
+    // TUNE: 2 Spark Jars an hour at wind 2: works cycles run at
+    // `JOB_RULES.work.cyclePercent` (200 %), so 15 min is a 30 min cycle.
+    makes: { resource: 'spark', quantity: 1, seconds: 15 * 60 },
     levels: [
       { cost: { timber: 12, stone: 6, parts: 4 }, pacePercent: 100, storageHours: 24, upkeep: 0 }, // TUNE:
       { cost: { timber: 24, stone: 12, parts: 10 }, pacePercent: 150, storageHours: 48, upkeep: 0 }, // TUNE:
