@@ -413,18 +413,21 @@ export function createBuildingsService(options: BuildingsServiceOptions): Buildi
     const { timeZone } = map;
     const houseShown = houseOn(user, map.kind);
     const local = mapLocalTime(at, timeZone);
-    const [tiles, buildings, squishies, items, naming, research] = await Promise.all([
+    const [tiles, buildings, squishies, items, naming] = await Promise.all([
       repo.listHomeTiles(mapId, userId),
       repo.listOwned(mapId, userId),
       repo.listSquishies(mapId, userId),
       createInventoryRepo(tx).list({ mapId, userId }),
       // Naming my home (#306): patches only, so the Glade's home stays as it was.
       map.kind === 'multiplayer' ? createMapsRepo(tx).memberNaming(mapId, userId) : null,
-      // My research going (Clockwork Isle #874), shown on its bench: mine alone,
-      // so only here, never in the map view. A ready one shows until a read of
-      // `GET …/research` claims it.
-      createResearchRepo(tx).going({ mapId, userId }),
     ]);
+    // My research going (Clockwork Isle #874), shown on its bench: mine alone,
+    // so only here, never in the map view. A ready one shows until a read of
+    // `GET …/research` claims it. Read only when I have a bench, so no other
+    // home pays for it.
+    const research = buildings.some((b) => b.kind === 'research')
+      ? await createResearchRepo(tx).going({ mapId, userId })
+      : null;
     const seed = heartSeedOf(tiles);
     // Wild Isle works (#621 W1-8): their weather, read only if one follows it.
     const ctx: ProductionContext = {
