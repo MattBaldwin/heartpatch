@@ -52,7 +52,7 @@ How C3 splits the extra two is C3's call; the sim's split (`grantsOverride` in `
 | 1 | 36 | 48 | 72 |
 | 2 | 54 | 72 | 108 |
 
-A works cycle runs at `JOB_RULES.work.cyclePercent` (200 %) like every works building, so a level-1 Windmill at wind 2 makes 2 an hour, not the 4 the row's comment says.
+A works cycle runs at `JOB_RULES.work.cyclePercent` (200 %) like every works building, so a level-1 Windmill at wind 2 makes 2 an hour, as the row's comment says (supervisor 61 kept that pace: Spark Jars are oversupplied).
 
 ## Proposed upkeep (for Wave 2; the owner keeps Wave 1 upkeep-free, G5 2026-11-29)
 

@@ -680,7 +680,7 @@ export function renderClockwork(
         `| ${String(i + 1)} | ${String(windmillPerDay(i + 1, 1))} | ${String(windmillPerDay(i + 1, 2))} | ${String(windmillPerDay(i + 1, 3))} |`,
     ),
     '',
-    `A works cycle runs at \`JOB_RULES.work.cyclePercent\` (${String(JOB_RULES.work.cyclePercent)} %) like every works building, so a level-1 Windmill at wind 2 makes ${String(windmillPerDay(1, 2) / 24)} an hour, not the 4 the row's comment says.`,
+    `A works cycle runs at \`JOB_RULES.work.cyclePercent\` (${String(JOB_RULES.work.cyclePercent)} %) like every works building, so a level-1 Windmill at wind 2 makes ${String(windmillPerDay(1, 2) / 24)} an hour, as the row's comment says (supervisor 61 kept that pace: Spark Jars are oversupplied).`,
     '',
     '## Proposed upkeep (for Wave 2; the owner keeps Wave 1 upkeep-free, G5 2026-11-29)',
     '',
