@@ -14,6 +14,9 @@ import {
   type MapMember,
   type MapView,
   type PublicTile,
+  placeScrapHeaps,
+  SCRAP_HEAP_RESOURCE,
+  windMap,
 } from '@heartpatch/shared';
 import { isWaterTile } from './map-dressing.js';
 import { findHomeBases } from './map-layout.js';
@@ -258,6 +261,68 @@ export function testWildIsle(players = 6, extra = 30): MapView {
 }
 
 /**
+ * A Clockwork Isle (#874) for unit tests and C4's isle map: `testWildIsle`
+ * with no offshore isles (they're plain ocean again), every land tile's
+ * `wind` from the real wind pass, and the real Scrap Heap pass's Parts
+ * nodes (`scrapHeaps.perHome` per Heart Seed), as the server would send
+ * them. The same map every run.
+ */
+export function testClockworkIsle(players = 6, extra = 30): MapView {
+  const wild = testWildIsle(players, extra);
+  const rules = GAME_DATA.mapGen.clockworkIsle;
+  if (rules === undefined) throw new Error('no Clockwork Isle settings in mapGen');
+  const tiles = wild.tiles.map((t): PublicTile =>
+    hexDistance(t, { q: 0, r: 0 }) >= WILD_RADIUS - 1 && t.terrain !== 'ocean'
+      ? {
+          q: t.q,
+          r: t.r,
+          terrain: 'ocean',
+          ownerUserId: null,
+          nodeResource: null,
+          homeSlot: null,
+          gathering: null,
+          cooldownUntil: null,
+          defenders: 0,
+          guardianHint: null,
+          buildings: [],
+          post: null,
+          communityId: null,
+        }
+      : t,
+  );
+  const terrains = new Map(GAME_DATA.terrains.map((t) => [t.id, t]));
+  const seed = 'clockwork-test-view';
+  const wind = windMap(tiles, terrains, rules, seed);
+  // Villages, posts and built tiles keep clear of heaps, as on a real isle.
+  const villages = new Map<string, PublicTile[]>();
+  for (const t of tiles) {
+    const id = t.communityId ?? (t.post !== null || t.buildings.length > 0 ? 'taken' : null);
+    if (id !== null) villages.set(id, [...(villages.get(id) ?? []), t]);
+  }
+  const heaps = placeScrapHeaps(
+    {
+      tiles,
+      homes: findHomeBases(tiles).map((h) => h.seed),
+      communities: [...villages.values()].map((v) => ({ tiles: v })),
+    },
+    terrains,
+    rules,
+    GAME_DATA.mapGen.gapTerrain,
+    seed,
+  );
+  return {
+    ...wild,
+    map: { ...wild.map, name: 'Clockwork Isle', patchType: 'clockwork-isle' },
+    tiles: tiles.map((t) => {
+      const key = hexKey(t);
+      const w = wind.get(key);
+      const withWind = w === undefined ? t : { ...t, wind: w };
+      return heaps.has(key) ? { ...withWind, nodeResource: SCRAP_HEAP_RESOURCE } : withWind;
+    }),
+  };
+}
+
+/**
  * Twinkle Lights (#37 2a) on `perKeeper` of each Keeper's tiles, as the
  * server would send them: their Heart Seed's tile first (beside its other
  * buildings, on a free ring spot), then their other land nearest home; with
@@ -346,5 +411,38 @@ export function withHomeBuildings(view: MapView): MapView {
           }
         : t,
     ),
+  };
+}
+
+/**
+ * `view` with its trading posts listed (`MapView.posts`, index by distance
+ * from the middle) and the Patch Tree (#37 2d) planted at the nearest, as the
+ * server plants it (2c), with `ornaments` on it and the star lit or not.
+ * For tests and the dev island page only: the game always reads the post
+ * from the server (rule 1).
+ */
+export function withPatchTree(view: MapView, ornaments: number, starLit: boolean): MapView {
+  const centre = { q: 0, r: 0 };
+  const posts = view.tiles
+    .filter((t) => t.terrain === 'trading-post')
+    .sort((a, b) => hexDistance(a, centre) - hexDistance(b, centre) || a.q - b.q || a.r - b.r)
+    .map((t, index) => ({
+      q: t.q,
+      r: t.r,
+      index,
+      reach: null,
+      distance: null,
+      level: null,
+      teamSize: null,
+      visitUntil: null,
+    }));
+  const first = posts[0];
+  return {
+    ...view,
+    posts,
+    christmas: {
+      ...(view.christmas ?? { presentWaiting: false }),
+      ...(first ? { tree: { postIndex: first.index, ornaments, starLit } } : {}),
+    },
   };
 }

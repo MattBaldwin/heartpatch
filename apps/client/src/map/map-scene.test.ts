@@ -24,7 +24,9 @@ import {
   tileScreenRectOf,
   type MapSceneOptions,
 } from './map-scene.js';
-import { testPatch, testView, testWildIsle, userId } from './test-view.js';
+import { testPatch, testView, testWildIsle, userId, withPatchTree } from './test-view.js';
+import { CAMERA } from '../engine/config.js';
+import { burstMesh } from './tree-field.js';
 import { wildMarkers } from './wild-markers.js';
 
 describe('MapScene', () => {
@@ -502,6 +504,91 @@ describe('MapScene', () => {
     expect(on.instances('jack-o-lantern')).toBeGreaterThan(0);
     expect(on.map.stats.motes.bats ?? 0).toBeGreaterThan(0);
     expect(on.map.stats.motes.fog ?? 0).toBeGreaterThan(0);
+  });
+
+  describe('the Patch Tree (#37 2d)', () => {
+    const enabled = (scene: Scene) =>
+      scene.meshes.filter((m) => m.isEnabled() && m.isVisible && m.material !== null).length;
+
+    it('draws nothing until the server plants it', () => {
+      const { map, mesh } = build(testView(1));
+      expect(map.stats.tree).toBeNull();
+      expect(mesh('patch-tree')).toBeNull();
+    });
+
+    it("stands at the server's post as one mesh, its ornaments and star in it", () => {
+      const bare = build(testView(1));
+      const planted = withPatchTree(testView(1), 6, false);
+      const { scene, map, mesh } = build(planted);
+      const tree = planted.christmas?.tree;
+      expect(map.stats.tree).toMatchObject({
+        postIndex: tree?.postIndex,
+        ornaments: 6,
+        starLit: false,
+        lit: false,
+      });
+      // One more mesh to draw than the same map without it: +1 draw call (plan §1).
+      expect(enabled(scene)).toBe(enabled(bare.scene) + 1);
+      const post = planted.posts?.find((p) => p.index === tree?.postIndex);
+      const at = hexToWorld(post ?? { q: 0, r: 0 }, HEX_SIZE);
+      const m = mesh('patch-tree');
+      expect(m?.isEnabled()).toBe(true);
+      expect(Math.hypot((m?.position.x ?? 0) - at.x, (m?.position.z ?? 0) - at.z)).toBeLessThan(
+        HEX_SIZE * 0.5,
+      );
+      expect(m?.isVerticesDataPresent('treeGlow')).toBe(true);
+    });
+
+    it("gives every vertex a real normal, the lit star's glow rays included", () => {
+      const { mesh } = build(withPatchTree(testView(1), 12, true));
+      const normals = mesh('patch-tree')?.getVerticesData('normal') ?? [];
+      expect(normals.length).toBeGreaterThan(0);
+      const short: number[] = [];
+      for (let i = 0; i < normals.length; i += 3) {
+        const len = Math.hypot(normals[i] ?? 0, normals[i + 1] ?? 0, normals[i + 2] ?? 0);
+        if (Math.abs(len - 1) > 0.01) short.push(i / 3);
+      }
+      // A zero normal turns to NaN in the shader on iPhone and iPad GPUs.
+      expect(short).toEqual([]);
+      // …and the glow rays' own point straight out of their faces (towards or away from the
+      // camera), not wherever two opposite faces' sum left them.
+      const rays = burstMesh(new Scene(engine)).getVerticesData('normal') ?? [];
+      expect(rays.length).toBeGreaterThan(0);
+      const tilt = CAMERA.pitch * 0.85;
+      const facing = [0, Math.sin(tilt), -Math.cos(tilt)];
+      for (let i = 0; i < rays.length; i += 3) {
+        const dot =
+          (rays[i] ?? 0) * (facing[0] ?? 0) +
+          (rays[i + 1] ?? 0) * (facing[1] ?? 0) +
+          (rays[i + 2] ?? 0) * (facing[2] ?? 0);
+        expect(Math.abs(dot)).toBeCloseTo(1, 2);
+      }
+    });
+
+    it('grows with live decorations, lights the star when the server says, and glows at night', () => {
+      const view = withPatchTree(testView(1), 0, false);
+      const { map } = build(view);
+      expect(map.stats.tree?.ornaments).toBe(0);
+      const tree = view.christmas?.tree;
+      if (!tree) throw new Error('no tree');
+      map.update({
+        ...view,
+        christmas: { presentWaiting: false, tree: { ...tree, ornaments: 12 } },
+      });
+      // 12 ornaments but the server hasn't lit it: no star yet.
+      expect(map.stats.tree).toMatchObject({ ornaments: 12, starLit: false });
+      map.update({
+        ...view,
+        christmas: { presentWaiting: false, tree: { ...tree, ornaments: 40, starLit: true } },
+      });
+      expect(map.stats.tree).toMatchObject({ ornaments: 18, starLit: true, lit: false });
+      map.setNight(true);
+      // Reduced motion here (no ambient life under NullEngine's clock): lit, steady.
+      expect(map.stats.tree?.lit).toBe(true);
+      // Taken away (a view with no tree): nothing drawn.
+      map.update({ ...view, christmas: { presentWaiting: false } });
+      expect(map.stats.tree).toBeNull();
+    });
   });
 
   describe('Christmas snow (#37)', () => {
