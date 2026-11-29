@@ -27,7 +27,7 @@ import {
   placeChips,
   shelfNote,
   tileLine,
-  valueLines,
+  guideLines,
   type GuideFit,
 } from './buildings-guide-model.js';
 import { createGuidePortraits } from './guide-portraits.js';
@@ -435,11 +435,7 @@ export function createBuildingsGuide(options: BuildingsGuideOptions): BuildingsG
         'div',
         { class: 'guide-sec' },
         el('h5', {}, GUIDE_TEXT.why),
-        el(
-          'ul',
-          { class: 'guide-why' },
-          ...valueLines(entry.value).map((line) => el('li', {}, line)),
-        ),
+        el('ul', { class: 'guide-why' }, ...guideLines(entry).map((line) => el('li', {}, line))),
       ),
       el(
         'div',

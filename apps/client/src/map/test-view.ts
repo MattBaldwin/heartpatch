@@ -13,6 +13,7 @@ import {
   type CommunityView,
   type MapMember,
   type MapView,
+  type PublicBuilding,
   type PublicTile,
   placeScrapHeaps,
   SCRAP_HEAP_RESOURCE,
@@ -411,6 +412,72 @@ export function withHomeBuildings(view: MapView): MapView {
           }
         : t,
     ),
+  };
+}
+
+/** A building row's kind (a fence is a different row shape; machines are never fences). */
+const machineKind = (kind: string | undefined) =>
+  kind === undefined || kind === 'fence' ? 'works' : (kind as PublicBuilding['kind']);
+
+/**
+ * The Clockwork Isle machines (#874 C5a) on the Keepers' home tiles, round
+ * robin so every look shows up on a patch: Windmills L1 and L2, a Sorter
+ * working and without power, a Depot, a Bench, a lit Beacon and a Gift
+ * Wrapper. For tests and the dev island page only (rule 1: the game reads
+ * buildings from the server).
+ */
+export function withClockworkMachines(view: MapView): MapView {
+  const kinds = new Map(GAME_DATA.buildings.map((b) => [b.id, b.kind]));
+  const looks: readonly { id: string; level?: number; unpowered?: true; lit?: boolean }[] = [
+    { id: 'windmill' },
+    { id: 'windmill', level: 2 },
+    { id: 'sorter' },
+    { id: 'sorter', unpowered: true },
+    { id: 'rail-depot' },
+    { id: 'research-bench' },
+    { id: 'clockwork-beacon', lit: true },
+    { id: 'gift-wrapper' },
+  ];
+  let n = 0;
+  // Homestead land out past the home ring (`homeSlot` null): a building there draws
+  // centred on its tile, as real machines do (only a habitat fills a home ring tile).
+  const seedOf = new Map(
+    findHomeBases(view.tiles).map((h) => [h.seed.ownerUserId, h.seed] as const),
+  );
+  const byKey = new Map<string, PublicBuilding>();
+  for (const [owner, seed] of seedOf) {
+    if (owner === null) continue;
+    const land = view.tiles
+      .filter(
+        (t) =>
+          t.ownerUserId === owner &&
+          t.homeSlot === null &&
+          t.buildings.length === 0 &&
+          !isWaterTile(t),
+      )
+      .sort((a, b) => hexDistance(a, seed) - hexDistance(b, seed) || a.q - b.q || a.r - b.r)
+      .slice(0, looks.length);
+    for (const t of land) {
+      const look = looks[n % looks.length];
+      if (!look) continue;
+      byKey.set(hexKey(t), {
+        id: `0190a8c4-0000-7000-8000-c${String(++n).padStart(11, '0')}`,
+        buildingId: look.id,
+        kind: machineKind(kinds.get(look.id)),
+        level: look.level ?? 1,
+        spot: 0,
+        lit: look.lit ?? null,
+        safeRadius: null,
+        ...(look.unpowered ? { unpowered: true as const } : {}),
+      });
+    }
+  }
+  return {
+    ...view,
+    tiles: view.tiles.map((t) => {
+      const b = byKey.get(hexKey(t));
+      return b ? { ...t, buildings: [...t.buildings, b] } : t;
+    }),
   };
 }
 

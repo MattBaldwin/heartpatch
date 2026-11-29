@@ -11,6 +11,7 @@ import {
   type WeatherKind,
 } from '@heartpatch/shared';
 import { itemName } from '../inventory/bag-view.js';
+import { ELEMENT_GLYPH } from '../ui/glyphs.js';
 import { shortNumber } from '../ui/short-number.js';
 import { canAfford, type BuildCard } from './build-model.js';
 
@@ -92,6 +93,59 @@ export const GUIDE_TEXT = {
     fences: 'Fences',
   } satisfies Record<GuideGroup, string>,
 } as const;
+
+/**
+ * The Clockwork Isle machines' own "why build it" lines (#874 C5a). The shared
+ * facts have no wording for a Research Bench or a Depot, and read a Beacon as
+ * Twinkle Lights and a Gift Wrapper as "0 Presents an hour", so these say it
+ * right. Short, cozy and kid-readable (style guide). Every number and item
+ * comes from the building's data row (`eats`, `safeRadius`), so retuning it
+ * retunes the guide.
+ */
+function clockworkWhy(id: string): string[] | null {
+  const def = GAME_DATA.buildings.find((b) => b.id === id);
+  const eatsItems = def && 'eats' in def ? def.eats : undefined;
+  const eats = eatsItems === undefined ? [] : [`Eats ${costWords(eatsItems)} each time`];
+  const radius = def && 'safeRadius' in def ? def.safeRadius : undefined;
+  const wire = `Needs a wire to a Windmill ${ELEMENT_GLYPH['spark'] ?? ''}`;
+  switch (id) {
+    case 'windmill':
+      return [
+        'Spins in the wind and makes Spark Jars',
+        'The colder the wind, the faster it spins',
+        'Wire it to your machines to power them',
+      ];
+    case 'sorter':
+      return ['Sorts Greens into yummy Treats, all by itself', ...eats, wire];
+    case 'research-bench':
+      return [
+        'Tinker with Parts and Spark Jars to dream up new builds',
+        'One bright idea at a time',
+      ];
+    case 'rail-depot':
+      return [
+        'Little carts roll what your squishies gather all the way home',
+        'Join your gatherers to it with a rail',
+      ];
+    case 'clockwork-beacon':
+      return [
+        'The Hollow Man keeps his distance from its light',
+        ...(radius === undefined
+          ? []
+          : [`Keeps squishies safe ${plural(radius, 'tile', 'tiles')} around it`]),
+        wire,
+      ];
+    case 'gift-wrapper':
+      return ['Wraps Treats and Parts into a present', ...eats, wire];
+    default:
+      return null;
+  }
+}
+
+/** The guide's "why build it" lines for one entry: a machine's own words, else the facts'. */
+export function guideLines(entry: Pick<BuildingGuideEntry, 'id' | 'value'>): string[] {
+  return clockworkWhy(entry.id) ?? valueLines(entry.value);
+}
 
 /** Why build one, as short lines (fences say "energy", style guide §9). */
 export function valueLines(value: readonly GuideValue[]): string[] {

@@ -34,6 +34,8 @@ export interface BuildingPlacement {
   readonly lit: boolean | null;
   /** A resource building napping (unpaid upkeep, a cut-off homestead, #601): its windows go dark. */
   readonly asleep?: boolean;
+  /** A Clockwork Isle machine cut off from power (#874): grey glass, a wire and a bolt. */
+  readonly unpowered?: boolean;
   readonly x: number;
   readonly z: number;
   /** Ground height. */
@@ -54,8 +56,16 @@ export interface BuildingFieldStats {
 /** How far the light pool floats over a building's ground, per unit of building scale. */
 const POOL_LIFT = 0.06; // TUNE: clears the home tiles' dome
 
-const lookOf = (p: Pick<BuildingPlacement, 'lit' | 'asleep'>): BuildingLook =>
-  p.lit === null ? (p.asleep ? 'out' : 'plain') : p.lit ? 'lit' : 'out';
+const lookOf = (p: Pick<BuildingPlacement, 'lit' | 'asleep' | 'unpowered'>): BuildingLook =>
+  p.unpowered === true
+    ? 'unpowered'
+    : p.lit === null
+      ? p.asleep
+        ? 'out'
+        : 'plain'
+      : p.lit
+        ? 'lit'
+        : 'out';
 
 export class BuildingField {
   readonly #scene: Scene;
@@ -99,7 +109,9 @@ export class BuildingField {
       const look = lookOf(p);
       const level = p.level ?? 1;
       const key = modelKey(p.buildingId, look, level);
-      if (p.lit === true) lit++;
+      // A machine with no power gives no light, whatever the server last said.
+      const burning = p.lit === true && p.unpowered !== true;
+      if (burning) lit++;
       let group = byKey.get(key);
       if (!group) {
         byKey.set(key, (group = { buildingId: p.buildingId, look, level, matrices: [] }));
@@ -110,7 +122,7 @@ export class BuildingField {
       list.push(
         Matrix.Compose(new Vector3(s, s, s), turn.clone(), new Vector3(p.x, p.y ?? 0, p.z)),
       );
-      if (p.lit === true) {
+      if (burning) {
         const r = s * levelScale(level).across;
         pools.push(
           // Lifted over the tile's domed top, which would hide its middle.
@@ -150,7 +162,7 @@ export class BuildingField {
    * and ground pieces too, from this (#621 W1-10c).
    */
   modelBounds(
-    p: Pick<BuildingPlacement, 'buildingId' | 'lit' | 'asleep' | 'level'>,
+    p: Pick<BuildingPlacement, 'buildingId' | 'lit' | 'asleep' | 'level' | 'unpowered'>,
   ): { min: Vector3; max: Vector3 } | null {
     const model = this.#models.get(modelKey(p.buildingId, lookOf(p), p.level ?? 1));
     if (!model) return null;
