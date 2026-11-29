@@ -15,13 +15,13 @@ import { HEX_SIZE } from '../map/map-config.js';
 import { DOME, meshFrom, setInstances, topOf, vinyl } from '../map/map-scene.js';
 import { maskSides } from '../roads/road-layout.js';
 import { armPlacements, linePieces, railSides, type ArmPlacement } from './line-layout.js';
-import { postArrays, RAIL_TINT, railArmArrays, spanArrays, WIRE_TINT } from './line-meshes.js';
+import { postArrays, RAIL_METAL, railArmArrays, spanArrays, WIRE_TINT } from './line-meshes.js';
 
 // Wires and rails on a Clockwork Isle's map (#874 C4, mockup M2): every
 // wire post on the isle is one thin-instanced mesh, every half-wire another
 // (tinted per instance: a warm glow when the server says it carries power,
-// a cold copper cable when it doesn't), and every half-rail a third (iron or
-// brass by level). So all the isle's lines are three draw calls at most,
+// a cold copper cable when it doesn't), and every half-rail one per level
+// (iron Rails, brass Tidy rails). So all the isle's lines are four draw calls at most,
 // none for a kind nobody has laid (CLAUDE.md rule 8). A line on a tile with
 // a building keeps to a ring round it, so the building stays in the middle.
 
@@ -44,7 +44,8 @@ const NONE: LineFieldStats = { wires: 0, litWires: 0, rails: 0, posts: 0, spans:
 export class LineField {
   private readonly posts: Mesh;
   private readonly spans: Mesh;
-  private readonly rails: Mesh;
+  /** Rail arms by level: iron, then brass. */
+  private readonly rails: Mesh[];
   private stats: LineFieldStats = NONE;
 
   constructor(scene: Scene) {
@@ -53,8 +54,11 @@ export class LineField {
     wood.backFaceCulling = false;
     this.posts = meshFrom(scene, 'wire-posts', postArrays());
     this.posts.material = wood;
-    this.rails = meshFrom(scene, 'rail-arms', railArmArrays());
-    this.rails.material = wood;
+    this.rails = RAIL_METAL.map((_, i) => {
+      const mesh = meshFrom(scene, `rail-arms-${String(i + 1)}`, railArmArrays(i + 1));
+      mesh.material = wood;
+      return mesh;
+    });
     // The wire is drawn unlit: its tint is its colour, so a powered wire
     // glows the same by day and at night, and a dark one stays dark.
     const cable = new StandardMaterial('wire-mat', scene);
@@ -65,7 +69,7 @@ export class LineField {
     cable.backFaceCulling = false;
     this.spans = meshFrom(scene, 'wire-spans', spanArrays());
     this.spans.material = cable;
-    for (const mesh of [this.posts, this.spans, this.rails]) mesh.setEnabled(false);
+    for (const mesh of [this.posts, this.spans, ...this.rails]) mesh.setEnabled(false);
   }
 
   /** Draws every line on a known tile. */
@@ -73,8 +77,7 @@ export class LineField {
     const posts: Matrix[] = [];
     const spans: Matrix[] = [];
     const spanTint: number[] = [];
-    const rails: Matrix[] = [];
-    const railTint: number[] = [];
+    const rails: Matrix[][] = RAIL_METAL.map(() => []);
     let wires = 0;
     let litWires = 0;
     let railCount = 0;
@@ -115,28 +118,26 @@ export class LineField {
         }
       } else {
         railCount += 1;
-        const tint =
-          RAIL_TINT[Math.min(Math.max(piece.level, 1), RAIL_TINT.length) - 1] ?? RAIL_TINT[0];
+        const list = rails[Math.min(Math.max(piece.level, 1), rails.length) - 1];
         for (const arm of armPlacements(railSides(piece.mask), piece.ringed, LINE_RING, HEX_SIZE)) {
-          rails.push(armAt(p.x, y, p.z, arm));
-          railTint.push(tint[0], tint[1], tint[2], 1);
+          list?.push(armAt(p.x, y, p.z, arm));
         }
       }
     }
     setInstances(this.posts, posts, true);
     setInstances(this.spans, spans, true);
-    setInstances(this.rails, rails, true);
+    this.rails.forEach((mesh, i) => {
+      setInstances(mesh, rails[i] ?? [], true);
+    });
     if (spans.length > 0)
       this.spans.thinInstanceSetBuffer('color', new Float32Array(spanTint), 4, false);
-    if (rails.length > 0)
-      this.rails.thinInstanceSetBuffer('color', new Float32Array(railTint), 4, false);
     this.stats = {
       wires,
       litWires,
       rails: railCount,
       posts: posts.length,
       spans: spans.length,
-      railArms: rails.length,
+      railArms: rails.reduce((n, list) => n + list.length, 0),
     };
   }
 

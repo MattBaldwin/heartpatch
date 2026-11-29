@@ -33,7 +33,6 @@ export const LINE_LOOK = {
     gauge: 0.09,
     width: 0.014,
     height: 0.016,
-    iron: '#6d6873',
     sleeper: { wood: '#8a5a36', length: 0.17, width: 0.034, height: 0.012, count: 4 },
   },
 } as const;
@@ -44,11 +43,12 @@ export const WIRE_TINT: { readonly lit: Rgb; readonly dark: Rgb } = {
   dark: [0.26, 0.18, 0.15], // TUNE: a cold copper cable
 };
 
-/** The rail's tint by level (multiplies its vertex colours): iron, then brass. */
-export const RAIL_TINT: readonly [Rgb, Rgb] = [
-  [1, 1, 1],
-  [1.25, 1.0, 0.55], // TUNE: warms the iron to brass (wood goes a touch golden)
-];
+/**
+ * The rails' metal by level (sRGB hex): a Rail is dark iron, a Tidy rail
+ * shiny brass (supervisor 61: the brass look stays in the model). Each level
+ * is its own mesh: a tint can't turn dark iron into bright brass.
+ */
+export const RAIL_METAL: readonly [string, string] = ['#6d6873', '#e0a83a']; // TUNE
 
 /** From a tile's middle to a side's middle. */
 export const SIDE = sideDistance(HEX_SIZE);
@@ -136,14 +136,17 @@ export function spanArrays(): MeshArrays & { colors: number[] } {
 }
 
 /**
- * Half a rail, from a tile's middle (x = 0) to a side's middle along +x,
- * lying on y = 0: wooden sleepers across, two iron rails along.
+ * Half a rail of `level`, from a tile's middle (x = 0) to a side's middle
+ * along +x, lying on y = 0: wooden sleepers across, two rails along (iron
+ * on a Rail, brass on a Tidy rail, `RAIL_METAL`).
  */
-export function railArmArrays(): MeshArrays & { colors: number[] } {
-  const { gauge, width, height, iron, sleeper } = LINE_LOOK.rail;
+export function railArmArrays(level = 1): MeshArrays & { colors: number[] } {
+  const { gauge, width, height, sleeper } = LINE_LOOK.rail;
   const b = new Builder();
   const wood = linearRgb(sleeper.wood);
-  const ironRgb = linearRgb(iron);
+  const ironRgb = linearRgb(
+    RAIL_METAL[Math.min(Math.max(level, 1), RAIL_METAL.length) - 1] ?? RAIL_METAL[0],
+  );
   const step = SIDE / sleeper.count;
   for (let i = 0; i < sleeper.count; i++) {
     const x = step * (i + 0.5);

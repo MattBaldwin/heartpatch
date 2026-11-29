@@ -878,6 +878,8 @@ export class MapScene {
     this.applyAmbient();
     // Only the moon lift changes with the night: the tiles keep their snow.
     if (this.christmas) Object.assign(this.snow, snowLight(this.snowCover, night));
+    // A Clockwork Isle's frost turns moonlit (#874): no draw call, no recompile.
+    if (this.frost) this.frost.night = night;
   }
 
   /** The snow uniform's values now (#37): caps' cover and the moon lift. */
@@ -1321,7 +1323,8 @@ export class MapScene {
     if (this.christmas || this.frost) {
       attachTerrainPlugin(mat, this.clock, {
         ...(this.christmas ? { snow: this.snow } : {}),
-        ...this.frostOption(),
+        // No rim on the island's ground: its side would ring the isle in white.
+        ...(this.frost ? { frost: this.frost, frostRim: false } : {}),
       });
     }
     return mat;

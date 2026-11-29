@@ -1,9 +1,10 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { linearRgb } from '../roads/road-meshes.js';
 import { describe, expect, it } from 'vitest';
 import {
   LINE_LOOK,
   postArrays,
-  RAIL_TINT,
+  RAIL_METAL,
   railArmArrays,
   SIDE,
   spanArrays,
@@ -81,8 +82,16 @@ describe('wire and rail meshes (#874 C4)', () => {
   it('tells a lit wire from a dark one, and iron from brass, at a glance', () => {
     const lum = (rgb: readonly number[]) => rgb.reduce((a, b) => a + b, 0);
     expect(lum(WIRE_TINT.lit)).toBeGreaterThan(lum(WIRE_TINT.dark) * 3);
-    expect(RAIL_TINT[0]).toEqual([1, 1, 1]);
-    // Brass is warmer: more red than blue.
-    expect(RAIL_TINT[1][0]).toBeGreaterThan(RAIL_TINT[1][2] * 2);
+    // A Tidy rail's brass is bright and warm next to a Rail's dark iron (supervisor 61).
+    const [iron, brass] = RAIL_METAL.map(linearRgb);
+    expect(lum(brass ?? [])).toBeGreaterThan(lum(iron ?? []) * 2.5);
+    expect(brass?.[0]).toBeGreaterThan((brass?.[2] ?? 1) * 3);
+    // And the two meshes carry those metals.
+    const metals = (level: number) => {
+      const c = railArmArrays(level).colors;
+      return new Set(Array.from({ length: c.length / 4 }, (_, i) => c[i * 4]?.toFixed(3)));
+    };
+    expect(metals(2).has(brass?.[0].toFixed(3))).toBe(true);
+    expect(metals(1).has(brass?.[0].toFixed(3))).toBe(false);
   });
 });

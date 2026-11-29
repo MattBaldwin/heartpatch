@@ -19,6 +19,12 @@ export const FROST_LOOK = {
   rim: [0.93, 0.97, 1] as const,
   rimStrength: 0.32,
   rimPower: 3,
+  /**
+   * At night (render-check, supervisor 63): the rim is extra light, so it
+   * all but goes and the tint deepens to a cool moonlit blue, so lit wires,
+   * bulbs and warm windows glow against it instead of a grey overcast.
+   */
+  night: { color: [0.62, 0.72, 1] as const, tint: 0.38, rim: 0.15 },
 } as const;
 
 /** sRGB (0–1) to linear, as Babylon's `toLinearSpace` does. */
@@ -33,12 +39,28 @@ function toLinear(rgb: readonly [number, number, number]): [number, number, numb
  */
 export class ClockworkFrost {
   amount = 1;
+  /** The map is lit for the night (`MapScene.setNight`). */
+  night = false;
   /** Linear RGB for the shader (the look is sRGB, like the snow caps' `toLinearSpace`). */
-  readonly color: readonly [number, number, number] = toLinear(FROST_LOOK.color);
-  readonly tint: number = FROST_LOOK.tint;
+  private readonly dayColor = toLinear(FROST_LOOK.color);
+  private readonly nightColor = toLinear(FROST_LOOK.night.color);
   readonly rim: readonly [number, number, number] = toLinear(FROST_LOOK.rim);
-  readonly rimStrength: number = FROST_LOOK.rimStrength;
   readonly rimPower: number = FROST_LOOK.rimPower;
+
+  /** The tint's colour now (linear RGB). */
+  get color(): readonly [number, number, number] {
+    return this.night ? this.nightColor : this.dayColor;
+  }
+
+  /** How strong the tint is now. */
+  get tint(): number {
+    return this.night ? FROST_LOOK.night.tint : FROST_LOOK.tint;
+  }
+
+  /** How strong the rim is now. */
+  get rimStrength(): number {
+    return FROST_LOOK.rimStrength * (this.night ? FROST_LOOK.night.rim : 1);
+  }
 }
 
 /** The frost a map of this type wears: a Clockwork Isle's, or none (Cozy, Wild, an older server). */

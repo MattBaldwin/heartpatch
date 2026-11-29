@@ -28,6 +28,8 @@ function chain(
     t !== undefined &&
     t.ownerUserId === owner &&
     t.homeSlot === null &&
+    // A trading post's tile takes no line (its mailbox stands there).
+    t.post === null &&
     !isWaterTerrain(t.terrain) &&
     !used.has(hexKey(t));
   const start = [...tiles.values()]

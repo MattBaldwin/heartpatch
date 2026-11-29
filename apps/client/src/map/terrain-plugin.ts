@@ -260,6 +260,8 @@ export interface TerrainPluginOptions {
   readonly caps?: boolean;
   /** A Clockwork Isle's frost (#874): the cool tint and frost rim. */
   readonly frost?: ClockworkFrost;
+  /** False: the frost's tint only, no rim (the island ground, whose side would ring the isle in white). */
+  readonly frostRim?: boolean;
 }
 
 /**
@@ -292,6 +294,7 @@ export class TerrainPlugin extends MaterialPluginBase {
   private readonly snow: SnowLight | null;
   private readonly caps: boolean;
   private readonly frost: ClockworkFrost | null;
+  private readonly frostRim: boolean;
   private readonly capColor = Color3.FromHexString(CHRISTMAS.caps.color).toLinearSpace();
   private readonly muteTint = Color3.FromHexString(MUTED.tint).toLinearSpace();
 
@@ -312,6 +315,7 @@ export class TerrainPlugin extends MaterialPluginBase {
     this.snow = options.snow ?? null;
     this.caps = options.caps === true;
     this.frost = options.frost ?? null;
+    this.frostRim = options.frostRim !== false;
     this._enable(true);
   }
 
@@ -415,7 +419,7 @@ export class TerrainPlugin extends MaterialPluginBase {
     const f = this.frost;
     if (f) {
       const [tint, rim, power, on] = frostUniform(f);
-      uniformBuffer.updateFloat4('terrainFrost', tint, rim, power, on);
+      uniformBuffer.updateFloat4('terrainFrost', tint, this.frostRim ? rim : 0, power, on);
       uniformBuffer.updateFloat3('terrainFrostColor', f.color[0], f.color[1], f.color[2]);
       uniformBuffer.updateFloat3('terrainFrostRim', f.rim[0], f.rim[1], f.rim[2]);
     }

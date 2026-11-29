@@ -29,6 +29,17 @@ describe('Clockwork Isle frost (#874 C4, plan R1.1)', () => {
     expect(frost.rim[2]).toBeCloseTo(FROST_LOOK.rim[2] ** 2.2);
   });
 
+  it('turns moonlit at night: a deeper cool tint and almost no rim (supervisor 63)', () => {
+    const frost = new ClockworkFrost();
+    const [dayTint, dayRim] = frostUniform(frost);
+    const dayBlueRatio = frost.color[2] / frost.color[0];
+    frost.night = true;
+    const [nightTint, nightRim] = frostUniform(frost);
+    expect(nightTint).toBeGreaterThan(dayTint);
+    expect(nightRim).toBeLessThan(dayRim * 0.3);
+    expect(frost.color[2] / frost.color[0]).toBeGreaterThan(dayBlueRatio);
+  });
+
   it('is cool and soft: blue over red, a light touch', () => {
     const [r, , b] = FROST_LOOK.color;
     expect(b).toBeGreaterThan(r);
