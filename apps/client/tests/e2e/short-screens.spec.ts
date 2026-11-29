@@ -212,6 +212,9 @@ test('a busy tile’s five buttons fit a phone on its side (#264)', async ({ bro
   // name any page error when a button is missing.
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+  });
   // A wild squishy on my home tile that has a node, every time (spawns are
   // rolled per window): its panel has all five buttons, Send a gatherer,
   // Meet it, Gather, Go home and Explore (#199).
@@ -271,9 +274,15 @@ test('a busy tile’s five buttons fit a phone on its side (#264)', async ({ bro
     // Gather and Go home render once the bag and home data arrive, which can
     // be after Meet it: wait for all five before measuring.
     for (const id of ['tile-send-gatherer', 'tile-gather', 'tile-home', 'tile-explore']) {
+      const picked = (await wildState())?.selected ?? null;
+      const slots = await panel
+        .locator('.tile-panel-actions > .tile-actions-slot')
+        .evaluateAll((all) =>
+          all.map((s, i) => `${String(i)}:${s.textContent.trim().slice(0, 30)}`),
+        );
       await expect(
         panel.getByTestId(id),
-        `${id}; page errors: ${errors.join(' | ')}`,
+        `${id} at ${String(size.width)}x${String(size.height)}; picked ${String(picked)}, want ${key}; slots ${slots.join(' / ')}; page errors: ${errors.join(' | ')}`,
       ).toBeVisible();
     }
     const panelBox = (await boxes(page, '[data-testid="tile-panel"]'))[0]!;
