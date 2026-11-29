@@ -315,8 +315,12 @@ test.describe('the Patch Tree (#37 2d)', () => {
       await expect
         .poll(async () => (await mapState(page))?.tree, { timeout: 15_000 })
         .toMatchObject({ ornaments: total, starLit: lit, lit: true });
-      // Its line has come and gone, so the frame shows the map, not the note.
-      await expect(page.getByTestId('patch-line')).toBeHidden({ timeout: 20_000 });
+      // Its line (and any still queued behind it) has come and gone, so the frame shows the map.
+      await expect
+        .poll(() => hook<{ showing: string | null; waiting: number }>(page, 'patchLine'), {
+          timeout: 30_000,
+        })
+        .toMatchObject({ showing: null, waiting: 0 });
       const tree = (await mapState(page))!.tree!;
       // Grown (and the lit star's glow) on the same spot, still over no label.
       expect(tree.rect).not.toBeNull();
