@@ -98,8 +98,10 @@ export function linePieces(
 }
 
 /** Does something stand in this tile's middle that a line must go round? */
-export function hasMiddle(tile: Pick<PublicTile, 'buildings' | 'nodeResource' | 'post'>): boolean {
-  return tile.buildings.length > 0 || tile.nodeResource !== null || tile.post !== null;
+export function hasMiddle(
+  tile: Pick<PublicTile, 'buildings' | 'nodeResource'> & { readonly post?: unknown },
+): boolean {
+  return tile.buildings.length > 0 || tile.nodeResource !== null || tile.post != null;
 }
 
 /**
@@ -114,6 +116,41 @@ export function wireShift(distance: number): { x: number; z: number } {
   // Halfway between two neighbouring sides' directions (Babylon yaw: +x → (cos, −sin)).
   const mid = Math.atan2(-Math.sin(a) - Math.sin(b), Math.cos(a) + Math.cos(b));
   return { x: Math.cos(mid) * distance, z: Math.sin(mid) * distance };
+}
+
+/** One wire arm on a ringed tile, relative to the tile's middle. */
+export interface RingedWireArm {
+  /** Where its post stands (and its half-wire starts): on the ring, shifted sideways only. */
+  readonly x: number;
+  readonly z: number;
+  /** The half-wire's length as a share of a full arm (middle to side). */
+  readonly length: number;
+}
+
+/**
+ * A wire arm on a tile with something in its middle (`hasMiddle`): its post
+ * stays on its own tile's ring and keeps only the sideways part of the wire
+ * shift (round 6 review: the whole shift pushed some posts off the tile or
+ * into the boulder). Its half-wire then runs a little longer or shorter, so
+ * it still ends at `side + shift`, where every neighbour's half-wire ends.
+ */
+export function ringedWireArm(
+  side: number,
+  shift: { readonly x: number; readonly z: number },
+  ring: number,
+  size: number,
+): RingedWireArm {
+  const yaw = armYaw(side);
+  const dx = Math.cos(yaw);
+  const dz = -Math.sin(yaw);
+  const full = sideDistance(size);
+  const from = full * ring;
+  const along = shift.x * dx + shift.z * dz;
+  return {
+    x: from * dx + (shift.x - along * dx),
+    z: from * dz + (shift.z - along * dz),
+    length: full > 0 ? (full + along - from) / full : 0,
+  };
 }
 
 /**

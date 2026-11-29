@@ -13,11 +13,12 @@ import {
 } from '@heartpatch/shared';
 import { HEX_SIZE } from '../map/map-config.js';
 import { DOME, meshFrom, setInstances, topOf, vinyl } from '../map/map-scene.js';
-import { maskSides } from '../roads/road-layout.js';
+import { armYaw, maskSides } from '../roads/road-layout.js';
 import {
   armPlacements,
   linePieces,
   railSides,
+  ringedWireArm,
   wireShift,
   type ArmPlacement,
 } from './line-layout.js';
@@ -35,7 +36,7 @@ const LIFT = DOME + 0.006; // TUNE: a hair above the tile's domed top (under the
 /** On a tile with a building, posts and rails start this far out (a share of the way to the side). TUNE */
 export const LINE_RING = 0.8;
 /** Wires stand this far to one side of a tile's middle line (world units), clear of a rail's sleepers. TUNE */
-export const WIRE_SHIFT = wireShift(0.2);
+export const WIRE_SHIFT = wireShift(0.24);
 
 /** What the field draws now (the dev hook and tests). */
 export interface LineFieldStats {
@@ -114,18 +115,26 @@ export class LineField {
         if (piece.lit) litWires += 1;
         const tint = piece.lit ? WIRE_TINT.lit : WIRE_TINT.dark;
         const sides = maskSides(piece.mask);
-        const arms = armPlacements(sides, piece.ringed, LINE_RING, HEX_SIZE);
-        if (!piece.ringed) posts.push(Matrix.Translation(p.x, y, p.z));
-        else if (arms.length === 0) {
-          // A lone wire by a building: one post out on the ring.
-          const [lone] = armPlacements([0], true, LINE_RING, HEX_SIZE);
-          if (lone) posts.push(armAt(p.x, y, p.z, { ...lone, length: 1 }));
-        }
-        for (const arm of arms) {
-          // By a building, each arm hangs from its own post on the ring.
-          if (piece.ringed) posts.push(armAt(p.x, y, p.z, { ...arm, length: 1 }));
-          spans.push(armAt(p.x, y, p.z, arm));
-          spanTint.push(tint[0], tint[1], tint[2], 1);
+        if (!piece.ringed) {
+          // One post in the (shifted) middle, a half-wire to each joined side.
+          posts.push(Matrix.Translation(p.x, y, p.z));
+          for (const arm of armPlacements(sides, false, LINE_RING, HEX_SIZE)) {
+            spans.push(armAt(p.x, y, p.z, arm));
+            spanTint.push(tint[0], tint[1], tint[2], 1);
+          }
+        } else {
+          // Round a building, node or post: each arm hangs from its own post on
+          // the tile's ring (a lone wire: one post), shifted sideways only.
+          for (const side of sides.length > 0 ? sides : [0]) {
+            const arm = ringedWireArm(side, WIRE_SHIFT, LINE_RING, HEX_SIZE);
+            const x = centre.x + arm.x;
+            const z = centre.z + arm.z;
+            posts.push(Matrix.Translation(x, y, z));
+            if (sides.length === 0) continue;
+            const yaw = armYaw(side);
+            spans.push(armAt(x, y, z, { side, yaw, from: 0, length: arm.length }));
+            spanTint.push(tint[0], tint[1], tint[2], 1);
+          }
         }
       } else {
         railCount += 1;

@@ -16,6 +16,7 @@ import {
   railSides,
   sideDistance,
   hasMiddle,
+  ringedWireArm,
   wireShift,
 } from './line-layout.js';
 import { armYaw } from '../roads/road-layout.js';
@@ -162,7 +163,9 @@ describe('wire and rail layout (#874 C4)', () => {
     const bare = { buildings: [], nodeResource: null, post: null };
     expect(hasMiddle(bare)).toBe(false);
     expect(hasMiddle({ ...bare, nodeResource: 'stone' })).toBe(true);
-    expect(hasMiddle({ ...bare, post: { name: 'Mossy Mailbox' } } as never)).toBe(true);
+    expect(hasMiddle({ ...bare, post: { index: 0, name: 'Mossy Mailbox' } })).toBe(true);
+    // An older server leaves `post` out: no post.
+    expect(hasMiddle({ buildings: [], nodeResource: null })).toBe(false);
     expect(hasMiddle({ ...bare, buildings: [building('windmill')] })).toBe(true);
   });
 
@@ -176,6 +179,27 @@ describe('wire and rail layout (#874 C4)', () => {
       const dz = -Math.sin(yaw);
       const off = Math.abs(shift.x * dz - shift.z * dx);
       expect(off).toBeGreaterThanOrEqual(0.099);
+    }
+  });
+
+  it('keeps a ringed wire post on its own tile and its ring, and still meets the neighbour (round 6)', () => {
+    const size = 1;
+    const ring = 0.8;
+    const shift = wireShift(0.24);
+    const full = sideDistance(size);
+    for (let side = 0; side < 6; side++) {
+      const arm = ringedWireArm(side, shift, ring, size);
+      const yaw = armYaw(side);
+      const d = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+      // On the ring along its own arm (never pulled in towards the middle) …
+      expect(arm.x * d.x + arm.z * d.z).toBeCloseTo(full * ring);
+      // … and inside its own hex (inside the inscribed circle).
+      expect(Math.hypot(arm.x, arm.z)).toBeLessThan(full);
+      // The half-wire ends where an unringed neighbour's ends: side + shift.
+      const endX = arm.x + d.x * arm.length * full;
+      const endZ = arm.z + d.z * arm.length * full;
+      expect(endX).toBeCloseTo(d.x * full + shift.x);
+      expect(endZ).toBeCloseTo(d.z * full + shift.z);
     }
   });
 });
