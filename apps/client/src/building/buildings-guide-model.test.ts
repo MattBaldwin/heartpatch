@@ -8,6 +8,7 @@ import {
   type BuildingGuideEntry,
   type PublicTile,
 } from '@heartpatch/shared';
+import { itemName } from '../inventory/bag-view.js';
 import { describe, expect, it } from 'vitest';
 import type { BuildCard } from './build-model.js';
 import {
@@ -84,6 +85,22 @@ describe('Clockwork Isle guide rows (#874 C5a)', () => {
       expect(chips, b.id).toContain('Clockwork Isle only');
       expect(chips, b.id).toContain('Your homestead');
     }
+  });
+
+  it('takes its numbers from the data, so a retune retunes the guide', () => {
+    const sorter = BUILDINGS.find((b) => b.id === 'sorter');
+    const beacon = BUILDINGS.find((b) => b.id === 'clockwork-beacon');
+    const wrapper = BUILDINGS.find((b) => b.id === 'gift-wrapper');
+    expect(sorter?.eats).toBeDefined();
+    expect(guideLines(entry('sorter', [], 'clockwork-isle'))).toContain(
+      `Eats ${Object.entries(sorter?.eats ?? {})
+        .map(([id, n]) => `${String(n)} ${itemName(id)}`)
+        .join(' and ')} each time`,
+    );
+    expect(guideLines(entry('clockwork-beacon', [], 'clockwork-isle')).join(' ')).toContain(
+      `safe ${String(beacon?.safeRadius)} tile`,
+    );
+    expect(wrapper?.eats).toBeDefined();
   });
 
   it('tells a kid which machines need a wire', () => {
