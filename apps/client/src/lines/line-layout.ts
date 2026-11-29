@@ -271,14 +271,63 @@ export function ringedWires(
 
 /**
  * A lone rail on a ringed tile (render-check): one straight track right
- * across the tile along sides 0–3, set `offset` to one side of the middle so
- * it passes beside the building, node or post instead of two stubs at the
- * tile's edges. Returns the track's middle (relative to the tile's middle).
+ * across the tile along sides `axis` and `axis + 3`, set `offset` to one side
+ * of the middle (a negative offset is the other side) so it passes beside
+ * the node or post instead of two stubs at the tile's edges. Returns the
+ * track's middle (relative to the tile's middle).
  */
-export function loneRingedRail(offset: number): TilePoint {
-  const yaw = armYaw(0);
-  // Square to side 0's direction (Babylon yaw: +x → (cos, −sin)).
+export function loneRingedRail(offset: number, axis = 0): TilePoint {
+  const yaw = armYaw(axis);
+  // Square to the axis's direction (Babylon yaw: +x → (cos, −sin)).
   return { x: Math.sin(yaw) * offset, z: Math.cos(yaw) * offset };
+}
+
+/** How far `p` is from the segment `a`–`b`. */
+export function segmentDistance(p: TilePoint, a: TilePoint, b: TilePoint): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.z - (a.z + t * dz));
+}
+
+/** A lone ringed rail's track: the axis it runs along (sides `axis`, `axis + 3`) and its middle. */
+export interface LoneRailTrack {
+  readonly axis: number;
+  readonly mid: TilePoint;
+  /** The track's two ends, at the tile's sides (relative to the tile's middle). */
+  readonly ends: readonly [TilePoint, TilePoint];
+}
+
+/**
+ * Where a lone ringed rail runs (render-check round 4): the first of the six
+ * tracks beside the middle (three axes, either side, side 0's axis first)
+ * whose line keeps `clear` from every wire post nearby (`posts`, relative to
+ * the tile's middle: its own and its neighbours'), so a post never stands on
+ * the rail. If none does (a wire joined on four or more sides), null: the
+ * rail keeps its two ring stubs, which a post on the ring stands beside.
+ */
+export function loneRailTrack(
+  posts: readonly TilePoint[],
+  offset: number,
+  clear: number,
+  size: number,
+): LoneRailTrack | null {
+  const full = sideDistance(size);
+  for (const axis of [0, 1, 2]) {
+    for (const sign of [1, -1]) {
+      const mid = loneRingedRail(offset * sign, axis);
+      const yaw = armYaw(axis);
+      const d = { x: Math.cos(yaw) * full, z: -Math.sin(yaw) * full };
+      const ends: [TilePoint, TilePoint] = [
+        { x: mid.x - d.x, z: mid.z - d.z },
+        { x: mid.x + d.x, z: mid.z + d.z },
+      ];
+      const gap = Math.min(Infinity, ...posts.map((p) => segmentDistance(p, ends[0], ends[1])));
+      if (gap >= clear) return { axis, mid, ends };
+    }
+  }
+  return null;
 }
 
 /**

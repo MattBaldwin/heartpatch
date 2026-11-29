@@ -17,7 +17,7 @@ import { armYaw, maskSides } from '../roads/road-layout.js';
 import {
   armPlacements,
   linePieces,
-  loneRingedRail,
+  loneRailTrack,
   mergePosts,
   railSides,
   ringedWires,
@@ -27,6 +27,7 @@ import {
   type ArmPlacement,
 } from './line-layout.js';
 import {
+  LINE_LOOK,
   postArrays,
   RAIL_METAL,
   railArmArrays,
@@ -46,8 +47,17 @@ import {
 const LIFT = DOME + 0.006; // TUNE: a hair above the tile's domed top (under the roads' LIFT)
 /** On a tile with a building, posts and rails start this far out (a share of the way to the side). TUNE */
 export const LINE_RING = 0.8;
-/** Wires stand this far to one side of a tile's middle line (world units), clear of a rail's sleepers. TUNE */
-export const WIRE_SHIFT = wireShift(0.27);
+/**
+ * A wire post's middle keeps this far from a rail's middle line (world units):
+ * half a sleeper, half the post's cross bar, and a hair (render-check round 4).
+ */
+export const POST_RAIL_CLEAR = LINE_LOOK.rail.sleeper.length / 2 + LINE_LOOK.post.bar / 2 + 0.01; // TUNE: the hair
+/**
+ * Wires stand this far towards a hex corner from a tile's middle line (world
+ * units): twice `POST_RAIL_CLEAR`, as the corner is 30° off each rail arm, so
+ * a post stands `POST_RAIL_CLEAR` beside the nearest arm.
+ */
+export const WIRE_SHIFT = wireShift(2 * POST_RAIL_CLEAR);
 /** Ringed wire posts closer than this (world units) share one post. TUNE */
 export const WIRE_MERGE = 0.3;
 /** A lone rail by something in a tile's middle runs this far to one side of it. TUNE */
@@ -110,6 +120,8 @@ export class LineField {
       tint: readonly [number, number, number];
     }[] = [];
     const rails: Matrix[][] = RAIL_METAL.map(() => []);
+    /** Lone rails by a node or post: laid once the wire posts stand (so they pass clear of them). */
+    const loneRails: { x: number; y: number; z: number; list: Matrix[] | undefined }[] = [];
     let wires = 0;
     let litWires = 0;
     let railCount = 0;
@@ -183,12 +195,9 @@ export class LineField {
         const list = rails[Math.min(Math.max(piece.level, 1), rails.length) - 1];
         const sides = maskSides(piece.mask);
         if (piece.ringed && sides.length === 0 && tile.buildings.length === 0) {
-          // A lone rail by a node or trading post: one track across, beside it.
-          // (A building is too big to pass beside: its ring stubs stay.)
-          const mid = loneRingedRail(LONE_RAIL_OFFSET);
-          for (const arm of armPlacements([0, 3], false, LINE_RING, HEX_SIZE)) {
-            list?.push(armAt(centre.x + mid.x, y, centre.z + mid.z, arm));
-          }
+          // A lone rail by a node or trading post: one track across, beside it,
+          // laid after the loop. (A building is too big to pass beside: its ring stubs stay.)
+          loneRails.push({ x: centre.x, y, z: centre.z, list });
         } else {
           // Ringed: only the joined sides, from the ring (no stub off on its own);
           // a lone rail by a building keeps its two ring stubs.
@@ -211,6 +220,21 @@ export class LineField {
     merged.at.forEach((p, g) => {
       posts.push(Matrix.Translation(p.x, base[g] ?? 0, p.z));
     });
+    // Each lone rail takes the first track beside its middle that keeps clear
+    // of every post on its tile or next door; with none (a wire joined on
+    // four or more sides), its two ring stubs, which the posts stand beside.
+    const reach = SIDE * 2 + POST_RAIL_CLEAR;
+    for (const rail of loneRails) {
+      const near = merged.at
+        .filter((p) => Math.hypot(p.x - rail.x, p.z - rail.z) < reach)
+        .map((p) => ({ x: p.x - rail.x, z: p.z - rail.z }));
+      const track = loneRailTrack(near, LONE_RAIL_OFFSET, POST_RAIL_CLEAR, HEX_SIZE);
+      const axis = track?.axis ?? 0;
+      const at = track?.mid ?? { x: 0, z: 0 };
+      for (const arm of armPlacements([axis, axis + 3], track === null, LINE_RING, HEX_SIZE)) {
+        rail.list?.push(armAt(rail.x + at.x, rail.y, rail.z + at.z, arm));
+      }
+    }
     for (const span of wireSpans) {
       const from = merged.at[merged.group[span.post] ?? -1];
       if (!from) continue;

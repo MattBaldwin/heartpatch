@@ -1,6 +1,8 @@
 import {
+  HEX_DIRECTIONS,
   hexKey,
   hexNeighbors,
+  hexToWorld,
   type HexKey,
   type PublicLine,
   type PublicTile,
@@ -20,10 +22,20 @@ import {
   ringedWires,
   mergePosts,
   loneRingedRail,
+  loneRailTrack,
+  segmentDistance,
   wireShift,
+  type TilePoint,
 } from './line-layout.js';
 import { armYaw } from '../roads/road-layout.js';
-import { LONE_RAIL_OFFSET, WIRE_MERGE, WIRE_SHIFT } from './line-field.js';
+import {
+  LINE_RING,
+  LONE_RAIL_OFFSET,
+  POST_RAIL_CLEAR,
+  WIRE_MERGE,
+  WIRE_SHIFT,
+} from './line-field.js';
+import { HEX_SIZE } from '../map/map-config.js';
 import { LINE_LOOK } from './line-meshes.js';
 
 const ME = userId(1);
@@ -317,11 +329,86 @@ describe('wire and rail layout (#874 C4)', () => {
     expect(at.length).toBeLessThan(points.length);
   });
 
-  it('keeps the shipped wire shift off every rail arm line by the sleepers and the pole', () => {
+  it('keeps the shipped wire shift off every rail arm line by the sleepers and the cross bar', () => {
+    expect(POST_RAIL_CLEAR).toBeGreaterThan(
+      LINE_LOOK.rail.sleeper.length / 2 + LINE_LOOK.post.bar / 2,
+    );
     for (let side = 0; side < 6; side++) {
       const yaw = armYaw(side);
       const off = Math.abs(WIRE_SHIFT.x * -Math.sin(yaw) - WIRE_SHIFT.z * Math.cos(yaw));
-      expect(off).toBeGreaterThan(LINE_LOOK.rail.sleeper.length / 2 + LINE_LOOK.post.width / 2);
+      expect(off).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
     }
+  });
+
+  /** A tile's wire posts for a mask, as the field stands them (shipped constants). */
+  const postsFor = (mask: number, ringed: boolean): readonly TilePoint[] =>
+    ringed
+      ? ringedWires(sidesOf(mask), WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE).posts
+      : [WIRE_SHIFT];
+  const sidesOf = (mask: number) => [0, 1, 2, 3, 4, 5].filter((i) => (mask & (1 << i)) !== 0);
+  /** Rail arm segments, as the field lays them from `at`. */
+  const armSegments = (sides: readonly number[], ringed: boolean, at: TilePoint = { x: 0, z: 0 }) =>
+    armPlacements(sides, ringed, LINE_RING, HEX_SIZE).map((arm) => {
+      const d = { x: Math.cos(arm.yaw), z: -Math.sin(arm.yaw) };
+      const full = sideDistance(HEX_SIZE);
+      const end = arm.from + arm.length * full;
+      return [
+        { x: at.x + d.x * arm.from, z: at.z + d.z * arm.from },
+        { x: at.x + d.x * end, z: at.z + d.z * end },
+      ] as const;
+    });
+  const gap = (posts: readonly TilePoint[], segs: readonly (readonly [TilePoint, TilePoint])[]) =>
+    Math.min(...posts.flatMap((p) => segs.map(([a, b]) => segmentDistance(p, a, b))));
+
+  it('never stands a wire post on a rail sharing its tile (render-check round 4)', () => {
+    for (const ringed of [false, true]) {
+      for (let wire = 0; wire < 64; wire++) {
+        for (let rail = 1; rail < 64; rail++) {
+          const segs = armSegments(ringed ? sidesOf(rail) : railSides(rail), ringed);
+          expect(gap(postsFor(wire, ringed), segs)).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
+        }
+        // An unringed lone rail runs straight through along sides 0–3.
+        if (!ringed) {
+          expect(
+            gap(postsFor(wire, false), armSegments(railSides(0), false)),
+          ).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
+        }
+      }
+    }
+  });
+
+  it('lays a lone rail by a node clear of every wire post on its tile (render-check round 4)', () => {
+    for (let wire = 0; wire < 64; wire++) {
+      const posts = postsFor(wire, true);
+      const track = loneRailTrack(posts, LONE_RAIL_OFFSET, POST_RAIL_CLEAR, HEX_SIZE);
+      // No track beside the middle clears a crowded wire: the ring stubs stay.
+      const segs = track
+        ? armSegments([track.axis, track.axis + 3], false, track.mid)
+        : armSegments([0, 3], true);
+      expect(gap(posts, segs)).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
+      if (track)
+        expect(segmentDistance({ x: 0, z: 0 }, ...track.ends)).toBeCloseTo(LONE_RAIL_OFFSET);
+    }
+    // The render-check frame: a lone wire and a lone rail on a home tile with
+    // a node. The rail is one track across, on the far side from the post.
+    const lone = loneRailTrack(postsFor(0, true), LONE_RAIL_OFFSET, POST_RAIL_CLEAR, HEX_SIZE);
+    expect(lone).not.toBeNull();
+    expect(lone?.axis).toBe(0);
+    expect(lone?.mid).toEqual(loneRingedRail(-LONE_RAIL_OFFSET, 0));
+  });
+
+  it("lays a lone rail clear of a ringed neighbour's wire posts too", () => {
+    HEX_DIRECTIONS.forEach((dir) => {
+      const c = hexToWorld(dir, HEX_SIZE);
+      for (let wire = 0; wire < 64; wire++) {
+        const theirs = postsFor(wire, true).map((p) => ({ x: p.x + c.x, z: p.z + c.z }));
+        const posts = [...postsFor(0, true), ...theirs];
+        const track = loneRailTrack(posts, LONE_RAIL_OFFSET, POST_RAIL_CLEAR, HEX_SIZE);
+        const segs = track
+          ? armSegments([track.axis, track.axis + 3], false, track.mid)
+          : armSegments([0, 3], true);
+        expect(gap(posts, segs)).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
+      }
+    });
   });
 });
