@@ -1,6 +1,6 @@
 # Clockwork Isle balance (`pnpm sim:clockwork`)
 
-#874 Wave 1, lane C6. 14 days from 2026-12-01, a casual and an engaged kid on one Clockwork Isle homestead, every number read from the data (`BUILDINGS`, `POWER_RULES`, `RAIL_RULES`, `RESEARCH_TREE`, `RESOURCES`, `JOB_RULES`, `GLIMMER_SWAP`). Each kid runs twice: with the research tree as the data has it, and with the owner's Blueprint ruling (supervisor 58, 2026-11-28: tier 1 grants 8). 4 runs in 0.5 s.
+#874 Wave 1, lane C6. 14 days from 2026-12-01, a casual and an engaged kid on one Clockwork Isle homestead, every number read from the data (`BUILDINGS`, `POWER_RULES`, `RAIL_RULES`, `RESEARCH_TREE`, `RESOURCES`, `JOB_RULES`, `GLIMMER_SWAP`). Each kid runs twice: with the research tree as the data has it, and with the owner's Blueprint ruling (supervisor 58, 2026-11-28: tier 1 grants 8). 4 runs in 0.9 s.
 
 ## Guards (with the ruling)
 
@@ -18,14 +18,14 @@
 
 | kid | Blueprints | Windmill | Sorter | Beacon | Wrapper | plan | Blueprints granted / spent | Parts in / spent | Spark made / used | presents (most a day) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| casual | data (6) | 1 | 3 | 4 | — | done | 4 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
-| casual | ruling (8) | 1 | 3 | 4 | — | done | 4 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
-| engaged | data (6) | 1 | 2 | 2 | 3 | stuck on sorter L2 (short 2 blueprints) | 6 / 6 | 782 / 147 | 1372 / 299 | 11 (1) |
+| casual | data (8) | 1 | 3 | 4 | — | done | 5 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
+| casual | ruling (8) | 1 | 3 | 4 | — | done | 5 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
+| engaged | data (8) | 1 | 2 | 2 | 3 | done | 8 / 8 | 782 / 167 | 1372 / 299 | 11 (1) |
 | engaged | ruling (8) | 1 | 2 | 2 | 3 | done | 8 / 8 | 782 / 167 | 1372 / 299 | 11 (1) |
 
 ## Blueprint balance
 
-Every Wave 1 build that costs Blueprints, each level built once, needs **8**. Tier 1 research grants **6** as the data has it, and **8** with the ruling (one time: research is never repeated).
+Every Wave 1 build that costs Blueprints, each level built once, needs **8**. Tier 1 research grants **8** as the data has it, and **8** with the ruling (one time: research is never repeated).
 
 | build | level | Blueprints |
 |---|---|---|
@@ -38,10 +38,10 @@ Every Wave 1 build that costs Blueprints, each level built once, needs **8**. Ti
 
 | node | grants (data) | grants (ruling, modelled) |
 |---|---|---|
-| sorting | 2 | 2 |
+| sorting | 3 | 3 |
 | bright-bulbs | 2 | 2 |
-| tidy-rails | 1 | 2 |
-| wrapping | 1 | 2 |
+| tidy-rails | 2 | 2 |
+| wrapping | 1 | 1 |
 
 How C3 splits the extra two is C3's call; the sim's split (`grantsOverride` in `clockwork-config.ts`) only needs the total. Once C3's data says 8, `grantsOverride` empties and both rows read the same.
 
@@ -71,26 +71,26 @@ A day's output at sell price, less what it eats (fed every cycle), at wind 2; up
 | day | bought | Spark | Parts | Blueprints | Greens | Treats | presents |
 |---|---|---|---|---|---|---|---|
 | 1 | windmill L1 | 0 | 4 | 0 | 8 | 0 | 0 |
-| 2 | research-bench L1, research sorting | 44 | 8 | 2 | 24 | 0 | 0 |
-| 3 | sorter L1, research bright-bulbs | 70 | 4 | 1 | 8 | 48 | 0 |
-| 4 | clockwork-beacon L1 | 110 | 5 | 1 | 8 | 72 | 0 |
-| 5 | — | 150 | 21 | 1 | 8 | 96 | 0 |
-| 6 | — | 190 | 37 | 1 | 8 | 120 | 0 |
-| 7 | — | 230 | 53 | 1 | 8 | 144 | 0 |
-| 8 | — | 270 | 69 | 1 | 8 | 168 | 0 |
-| 9 | — | 310 | 85 | 1 | 8 | 192 | 0 |
-| 10 | — | 350 | 101 | 1 | 8 | 216 | 0 |
-| 11 | — | 390 | 117 | 1 | 8 | 240 | 0 |
-| 12 | — | 430 | 133 | 1 | 8 | 264 | 0 |
-| 13 | — | 470 | 149 | 1 | 8 | 288 | 0 |
-| 14 | — | 510 | 165 | 1 | 8 | 312 | 0 |
+| 2 | research-bench L1, research sorting | 44 | 8 | 3 | 24 | 0 | 0 |
+| 3 | sorter L1, research bright-bulbs | 70 | 4 | 2 | 8 | 48 | 0 |
+| 4 | clockwork-beacon L1 | 110 | 5 | 2 | 8 | 72 | 0 |
+| 5 | — | 150 | 21 | 2 | 8 | 96 | 0 |
+| 6 | — | 190 | 37 | 2 | 8 | 120 | 0 |
+| 7 | — | 230 | 53 | 2 | 8 | 144 | 0 |
+| 8 | — | 270 | 69 | 2 | 8 | 168 | 0 |
+| 9 | — | 310 | 85 | 2 | 8 | 192 | 0 |
+| 10 | — | 350 | 101 | 2 | 8 | 216 | 0 |
+| 11 | — | 390 | 117 | 2 | 8 | 240 | 0 |
+| 12 | — | 430 | 133 | 2 | 8 | 264 | 0 |
+| 13 | — | 470 | 149 | 2 | 8 | 288 | 0 |
+| 14 | — | 510 | 165 | 2 | 8 | 312 | 0 |
 
 ## engaged kid, day by day (ruling)
 
 | day | bought | Spark | Parts | Blueprints | Greens | Treats | presents |
 |---|---|---|---|---|---|---|---|
 | 1 | windmill L1, research-bench L1, research bright-bulbs | 21 | 6 | 0 | 32 | 0 | 0 |
-| 2 | rail-depot L1, rail to heap 1, research sorting, clockwork-beacon L1, sorter L1, research wrapping | 81 | 1 | 1 | 64 | 12 | 0 |
+| 2 | rail-depot L1, rail to heap 1, research sorting, clockwork-beacon L1, sorter L1, research wrapping | 81 | 1 | 2 | 64 | 12 | 0 |
 | 3 | gift-wrapper L1, rail to heap 2, research tidy-rails, windmill L2, research-bench L2 | 116 | 13 | 3 | 8 | 156 | 0 |
 | 4 | rail-depot L2, sorter L2 | 203 | 35 | 0 | 8 | 214 | 1 |
 | 5 | — | 290 | 93 | 0 | 8 | 272 | 2 |
