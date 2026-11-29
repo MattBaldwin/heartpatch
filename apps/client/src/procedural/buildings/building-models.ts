@@ -1954,9 +1954,9 @@ function buildModel(
       );
       part(body, box(0.1, 0.1, 0.03), windowColor, [-0.12, 0.14, -0.205]);
       part(body, box(0.14, 0.03, 0.04), C.cwDoor, [-0.12, 0.08, -0.22]);
-      [C.petal, C.flame, C.petalAlt].forEach((c, i) =>
-        part(body, sphere(0.035, 6), c, [-0.17 + i * 0.05, 0.11, -0.22]),
-      );
+      [C.petal, C.flame, C.petalAlt].forEach((c, i) => {
+        part(body, sphere(0.035, 6), c, [-0.17 + i * 0.05, 0.11, -0.22]);
+      });
       part(body, box(0.1, 0.18, 0.03), C.cwDoor, [0.1, 0.09, -0.205]);
       part(body, box(0.22, 0.02, 0.15), C.log, [0.34, 0.15, -0.1]);
       for (const [x, z] of [

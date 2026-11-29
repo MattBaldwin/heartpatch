@@ -35,6 +35,8 @@ interface MapDebug {
   bulbs?: number;
   bulbsLit?: boolean;
   bulbsTwinkle?: boolean;
+  /** Windmills whose sails are drawn (#874 C5a). */
+  blades?: number;
   /** A Clockwork Isle's frost tint (#874). */
   frost?: boolean;
   /** The Patch Tree (#37 2d), null until planted: see src/map/map-scene.ts `MapSceneStats`. */
@@ -830,7 +832,7 @@ test('keeps a Clockwork Isle with wires, rails, wind and frost in its budget (#8
   expect(town.drawCalls).toBeLessThanOrEqual(CLOCKWORK_BUDGET.drawCalls);
   // The worst town: every machine and look at once (#874 C5a), windmill sails and all.
   const machines = await measure('patch=clockwork&lines=1&wind=1&built=1&machines=1');
-  expect(machines.blades).toBeGreaterThan(0);
+  expect(machines.blades ?? 0).toBeGreaterThan(0);
   expect(machines.drawCalls).toBeLessThanOrEqual(CLOCKWORK_BUDGET.drawCalls);
   expect(machines.activeTriangles).toBeLessThanOrEqual(CLOCKWORK_BUDGET.nearTriangles);
   // Christmas at night (snow falls through the season, the frost stays).

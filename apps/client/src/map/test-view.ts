@@ -415,6 +415,10 @@ export function withHomeBuildings(view: MapView): MapView {
   };
 }
 
+/** A building row's kind (a fence is a different row shape; machines are never fences). */
+const machineKind = (kind: string | undefined) =>
+  kind === undefined || kind === 'fence' ? 'works' : (kind as PublicBuilding['kind']);
+
 /**
  * The Clockwork Isle machines (#874 C5a) on the Keepers' home tiles, round
  * robin so every look shows up on a patch: Windmills L1 and L2, a Sorter
@@ -446,7 +450,7 @@ export function withClockworkMachines(view: MapView): MapView {
     byKey.set(hexKey(t), {
       id: `0190a8c4-0000-7000-8000-c${String(++n).padStart(11, '0')}`,
       buildingId: look.id,
-      kind: kinds.get(look.id) ?? 'works',
+      kind: machineKind(kinds.get(look.id)),
       level: look.level ?? 1,
       spot: 1,
       lit: look.lit ?? null,

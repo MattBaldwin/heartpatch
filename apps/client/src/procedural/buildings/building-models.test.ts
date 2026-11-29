@@ -440,7 +440,7 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
         const { body, glow } = buildBuildingModel(scene, id, look, 1);
         const sum = (m: Mesh | null) =>
           [...(m?.getVerticesData(VertexBuffer.ColorKind) ?? [])].reduce((a, v) => a + v, 0);
-        return `${String(sum(body).toFixed(2))}/${String(glow?.getTotalVertices() ?? 0)}`;
+        return `${sum(body).toFixed(2)}/${String(glow?.getTotalVertices() ?? 0)}`;
       });
       expect(new Set(colours).size, id).toBe(3);
     }
