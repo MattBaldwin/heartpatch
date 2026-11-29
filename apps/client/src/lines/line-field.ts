@@ -18,7 +18,7 @@ import {
   armPlacements,
   linePieces,
   railSides,
-  ringedWireArm,
+  wireArm,
   wireShift,
   type ArmPlacement,
 } from './line-layout.js';
@@ -107,40 +107,30 @@ export class LineField {
       if (!tile) continue;
       const centre = hexToWorld(piece, HEX_SIZE);
       const y = topOf(tile) + LIFT;
-      // Wires shift off the middle line, so a post never stands on a rail.
-      const p =
-        piece.kind === 'wire' ? { x: centre.x + WIRE_SHIFT.x, z: centre.z + WIRE_SHIFT.z } : centre;
+      // Wires shift off the middle line (`WIRE_SHIFT`), so a post never stands on a rail.
       if (piece.kind === 'wire') {
         wires += 1;
         if (piece.lit) litWires += 1;
         const tint = piece.lit ? WIRE_TINT.lit : WIRE_TINT.dark;
         const sides = maskSides(piece.mask);
-        if (!piece.ringed) {
-          // One post in the (shifted) middle, a half-wire to each joined side.
-          posts.push(Matrix.Translation(p.x, y, p.z));
-          for (const arm of armPlacements(sides, false, LINE_RING, HEX_SIZE)) {
-            spans.push(armAt(p.x, y, p.z, arm));
-            spanTint.push(tint[0], tint[1], tint[2], 1);
-          }
-        } else {
-          // Round a building, node or post: each arm hangs from its own post on
-          // the tile's ring (a lone wire: one post), shifted sideways only.
-          for (const side of sides.length > 0 ? sides : [0]) {
-            const arm = ringedWireArm(side, WIRE_SHIFT, LINE_RING, HEX_SIZE);
-            const x = centre.x + arm.x;
-            const z = centre.z + arm.z;
-            posts.push(Matrix.Translation(x, y, z));
-            if (sides.length === 0) continue;
-            const yaw = armYaw(side);
-            spans.push(armAt(x, y, z, { side, yaw, from: 0, length: arm.length }));
-            spanTint.push(tint[0], tint[1], tint[2], 1);
-          }
+        // Unringed: one post in the shifted middle. Ringed (round a building,
+        // node or post): one post per arm on the tile's ring (a lone wire: one).
+        if (!piece.ringed)
+          posts.push(Matrix.Translation(centre.x + WIRE_SHIFT.x, y, centre.z + WIRE_SHIFT.z));
+        for (const side of sides.length > 0 ? sides : piece.ringed ? [0] : []) {
+          const arm = wireArm(side, WIRE_SHIFT, piece.ringed, LINE_RING, HEX_SIZE);
+          const x = centre.x + arm.x;
+          const z = centre.z + arm.z;
+          if (piece.ringed) posts.push(Matrix.Translation(x, y, z));
+          if (sides.length === 0) continue;
+          spans.push(armAt(x, y, z, { side, yaw: armYaw(side), from: 0, length: arm.length }));
+          spanTint.push(tint[0], tint[1], tint[2], 1);
         }
       } else {
         railCount += 1;
         const list = rails[Math.min(Math.max(piece.level, 1), rails.length) - 1];
         for (const arm of armPlacements(railSides(piece.mask), piece.ringed, LINE_RING, HEX_SIZE)) {
-          list?.push(armAt(p.x, y, p.z, arm));
+          list?.push(armAt(centre.x, y, centre.z, arm));
         }
       }
     }

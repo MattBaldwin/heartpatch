@@ -16,7 +16,7 @@ import {
   railSides,
   sideDistance,
   hasMiddle,
-  ringedWireArm,
+  wireArm,
   wireShift,
 } from './line-layout.js';
 import { armYaw } from '../roads/road-layout.js';
@@ -182,24 +182,44 @@ describe('wire and rail layout (#874 C4)', () => {
     }
   });
 
-  it('keeps a ringed wire post on its own tile and its ring, and still meets the neighbour (round 6)', () => {
-    const size = 1;
+  it('keeps wire posts on their tile, and every half-wire forward and meeting its neighbour (rounds 6–7)', () => {
     const ring = 0.8;
-    const shift = wireShift(0.24);
-    const full = sideDistance(size);
-    for (let side = 0; side < 6; side++) {
-      const arm = ringedWireArm(side, shift, ring, size);
-      const yaw = armYaw(side);
-      const d = { x: Math.cos(yaw), z: -Math.sin(yaw) };
-      // On the ring along its own arm (never pulled in towards the middle) …
-      expect(arm.x * d.x + arm.z * d.z).toBeCloseTo(full * ring);
-      // … and inside its own hex (inside the inscribed circle).
-      expect(Math.hypot(arm.x, arm.z)).toBeLessThan(full);
-      // The half-wire ends where an unringed neighbour's ends: side + shift.
-      const endX = arm.x + d.x * arm.length * full;
-      const endZ = arm.z + d.z * arm.length * full;
-      expect(endX).toBeCloseTo(d.x * full + shift.x);
-      expect(endZ).toBeCloseTo(d.z * full + shift.z);
+    for (const size of [0.65, 1]) {
+      const shift = wireShift(0.24 * size);
+      const full = sideDistance(size);
+      for (let side = 0; side < 6; side++) {
+        const yaw = armYaw(side);
+        const d = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+        const along = shift.x * d.x + shift.z * d.z;
+        const meet = {
+          x: d.x * full + (shift.x - along * d.x),
+          z: d.z * full + (shift.z - along * d.z),
+        };
+        for (const ringed of [false, true]) {
+          const arm = wireArm(side, shift, ringed, ring, size);
+          // Always a forward half-wire (never a backwards, inside-out stub).
+          expect(arm.length).toBeGreaterThanOrEqual(ringed ? 1 - ring - 1e-9 : 0.6);
+          // It ends at the shared point, ringed or not, so neighbours meet.
+          expect(arm.x + d.x * arm.length * full).toBeCloseTo(meet.x);
+          expect(arm.z + d.z * arm.length * full).toBeCloseTo(meet.z);
+          if (ringed) {
+            // A ringed post stands on the ring along its arm, inside its hex.
+            expect(arm.x * d.x + arm.z * d.z).toBeCloseTo(full * ring);
+            expect(Math.hypot(arm.x, arm.z)).toBeLessThan(full);
+          }
+        }
+        // The neighbour across this side agrees on the meeting point.
+        const back = (side + 3) % 6;
+        const other = armYaw(back);
+        const e = { x: Math.cos(other), z: -Math.sin(other) };
+        const alongBack = shift.x * e.x + shift.z * e.z;
+        const theirs = {
+          x: 2 * full * d.x + e.x * full + (shift.x - alongBack * e.x),
+          z: 2 * full * d.z + e.z * full + (shift.z - alongBack * e.z),
+        };
+        expect(theirs.x).toBeCloseTo(meet.x);
+        expect(theirs.z).toBeCloseTo(meet.z);
+      }
     }
   });
 });

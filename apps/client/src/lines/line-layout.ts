@@ -118,38 +118,44 @@ export function wireShift(distance: number): { x: number; z: number } {
   return { x: Math.cos(mid) * distance, z: Math.sin(mid) * distance };
 }
 
-/** One wire arm on a ringed tile, relative to the tile's middle. */
-export interface RingedWireArm {
-  /** Where its post stands (and its half-wire starts): on the ring, shifted sideways only. */
+/** One wire arm, relative to the tile's middle: where its half-wire starts, and how long it is. */
+export interface WireArm {
+  /** Where the half-wire starts (a ringed arm's post stands here). */
   readonly x: number;
   readonly z: number;
-  /** The half-wire's length as a share of a full arm (middle to side). */
+  /** The half-wire's length as a share of a full arm (middle to side); always > 0. */
   readonly length: number;
 }
 
 /**
- * A wire arm on a tile with something in its middle (`hasMiddle`): its post
- * stays on its own tile's ring and keeps only the sideways part of the wire
- * shift (round 6 review: the whole shift pushed some posts off the tile or
- * into the boulder). Its half-wire then runs a little longer or shorter, so
- * it still ends at `side + shift`, where every neighbour's half-wire ends.
+ * Where a wire arm runs (review rounds 6–7). Every half-wire ends at the
+ * side's middle plus the sideways part of the wire shift, a point both tiles
+ * of a side agree on (the sideways part is the same seen from either side).
+ * Unringed, it starts at the tile's shifted middle, which puts it parallel
+ * to its arm with length `(side − along) / side`. Ringed (`hasMiddle`), it
+ * starts at its own post on the tile's ring, shifted sideways only, so the
+ * post never leaves its tile or crowds the middle.
  */
-export function ringedWireArm(
+export function wireArm(
   side: number,
   shift: { readonly x: number; readonly z: number },
+  ringed: boolean,
   ring: number,
   size: number,
-): RingedWireArm {
+): WireArm {
   const yaw = armYaw(side);
   const dx = Math.cos(yaw);
   const dz = -Math.sin(yaw);
   const full = sideDistance(size);
-  const from = full * ring;
   const along = shift.x * dx + shift.z * dz;
+  if (!ringed) {
+    return { x: shift.x, z: shift.z, length: full > 0 ? (full - along) / full : 0 };
+  }
+  const from = full * ring;
   return {
     x: from * dx + (shift.x - along * dx),
     z: from * dz + (shift.z - along * dz),
-    length: full > 0 ? (full + along - from) / full : 0,
+    length: full > 0 ? (full - from) / full : 0,
   };
 }
 
