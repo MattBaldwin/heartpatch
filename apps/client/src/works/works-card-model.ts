@@ -146,6 +146,8 @@ export interface WorksCard {
   /** "Next batch in 12m" while running; what a batch eats while short. */
   readonly next: string | null;
   readonly upkeep: string;
+  /** Does it owe morning upkeep (an Upkeep button makes sense)? Wave 1's machines owe none. */
+  readonly owesUpkeep: boolean;
   readonly collect: boolean;
 }
 
@@ -275,6 +277,7 @@ export function worksCard(
         : p.upkeep === 0
           ? CLOCKWORK_TEXT.free
           : RESOURCE_TEXT.upkeep(p.upkeep),
+    owesUpkeep: p.upkeep > 0,
     collect: Object.values(p.ready).some((n) => n > 0),
   };
 }

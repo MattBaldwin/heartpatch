@@ -262,6 +262,11 @@ describe('Clockwork Isle cards (#874 C5b)', () => {
     );
   });
 
+  it('a machine with no upkeep offers no Upkeep button; a Wild Isle works with upkeep still does', () => {
+    expect(worksCard(sorter(), joined, NOW)?.owesUpkeep).toBe(false);
+    expect(worksCard(mill(), joined, NOW)?.owesUpkeep).toBe(true);
+  });
+
   it('the badge clears the moment the server stops saying it', () => {
     const card = worksCard(sorter(), joined, NOW);
     expect(card?.state).toBe('running');

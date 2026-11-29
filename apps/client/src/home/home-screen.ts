@@ -1858,7 +1858,7 @@ export function createHomeScreen(options: HomeScreenOptions): HomeScreen {
         ),
       );
     }
-    if (options.onUpkeep && card.state !== 'napping') {
+    if (options.onUpkeep && card.state !== 'napping' && card.owesUpkeep) {
       actions.push(
         tileButton(RESOURCE_TEXT.coins, options.onUpkeep, 'tile-works-upkeep-order', 'small'),
       );
