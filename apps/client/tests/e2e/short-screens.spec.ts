@@ -213,7 +213,7 @@ test('a busy tile’s five buttons fit a phone on its side (#264)', async ({ bro
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 200)}`);
   });
   // A wild squishy on my home tile that has a node, every time (spawns are
   // rolled per window): its panel has all five buttons, Send a gatherer,
@@ -274,16 +274,25 @@ test('a busy tile’s five buttons fit a phone on its side (#264)', async ({ bro
     // Gather and Go home render once the bag and home data arrive, which can
     // be after Meet it: wait for all five before measuring.
     for (const id of ['tile-send-gatherer', 'tile-gather', 'tile-home', 'tile-explore']) {
-      const picked = (await wildState())?.selected ?? null;
-      const slots = await panel
-        .locator('.tile-panel-actions > .tile-actions-slot')
-        .evaluateAll((all) =>
-          all.map((s, i) => `${String(i)}:${s.textContent.trim().slice(0, 30)}`),
+      try {
+        await expect(panel.getByTestId(id)).toBeVisible();
+      } catch (err) {
+        // Read the panel once the wait has run out, so the message shows what timed out.
+        const picked = await wildState().then(
+          (s) => String(s?.selected ?? null),
+          () => 'n/a',
         );
-      await expect(
-        panel.getByTestId(id),
-        `${id} at ${String(size.width)}x${String(size.height)}; picked ${String(picked)}, want ${key}; slots ${slots.join(' / ')}; page errors: ${errors.join(' | ')}`,
-      ).toBeVisible();
+        const slots = await panel
+          .locator('[data-testid="tile-panel-actions"] > .tile-actions-slot')
+          .evaluateAll((all) =>
+            all.map((s, i) => `${String(i)}:${s.textContent.trim().slice(0, 30)}`),
+          )
+          .catch(() => ['n/a']);
+        throw new Error(
+          `${id} at ${String(size.width)}x${String(size.height)}; picked ${picked}, want ${key}; slots ${slots.join(' / ')}; page errors: ${errors.join(' | ')}`,
+          { cause: err },
+        );
+      }
     }
     const panelBox = (await boxes(page, '[data-testid="tile-panel"]'))[0]!;
     const buttons = await boxes(page, '[data-testid="tile-panel"] .tile-panel-actions button');
