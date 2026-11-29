@@ -115,7 +115,47 @@ export const BUILDING_COLORS = {
   lightsGarland: '#3f8c4a', // TUNE
   lightsStar: '#ffcc4d', // TUNE
   lightsCord: '#2f6b3b', // TUNE
+  // Clockwork Isle machines (#874 C5a, mockup M3): brick, painted wood,
+  // riveted iron, copper going green, brass gauges, soft steam.
+  cwBrick: '#c8574c', // TUNE: the Windmill's plinth, the Sorter's walls
+  cwCream: '#f6e7cc', // TUNE: a level-1 Windmill's painted planks, the Bench cabin
+  cwCreamLo: '#d9c3a0', // TUNE
+  cwTeal: '#62b5ae', // TUNE: a level-2 Windmill, the Depot shed
+  cwTealLo: '#3c8883', // TUNE
+  cwIron: '#58546a', // TUNE
+  cwIronDark: '#38354a', // TUNE
+  cwSlate: '#6c6a86', // TUNE: the Sorter's roof
+  cwBrass: '#e3a93a', // TUNE
+  cwCopper: '#cf7a43', // TUNE
+  cwVerdigris: '#79c3a3', // TUNE: copper roofs gone green
+  cwSnow: '#f4f8ff', // TUNE: it is a frosty isle
+  cwDoor: '#8a5a34', // TUNE
+  cwDoorBlue: '#5a7aa6', // TUNE
+  cwWool: '#f7ecdc', // TUNE: the sails
+  cwStitch: '#dc5a64', // TUNE
+  cwDead: '#b3c2d0', // TUNE: windows, goodies and the Beacon's glass with no power
+  cwGoodieRed: '#ff7a8a', // TUNE
+  cwGoodieGreen: '#7fd18b', // TUNE
+  cwGoodieYellow: '#f7c85a', // TUNE
+  cwBlueprint: '#4f8fc0', // TUNE
+  cwBolt: '#ffd23f', // TUNE: the "needs power" bolt
+  cwBeaconGlass: '#ffe9a8', // TUNE
 } as const;
+
+/**
+ * The Windmill's blades (#874 C5a): one thin-instanced mesh for every
+ * windmill on the map (`map/blade-field.ts`), turned in the vertex shader.
+ * `hub` is where the axle sits on a level-1 tower (model units, before
+ * `LEVEL_SCALE`); `counts` is each level's number of sails; `rps` is
+ * turns a second at wind 1, 2 and 3 (the server's `windPace`: 75, 100 and
+ * 150 %). Resting windmills, reduced motion, a low tier and WebGPU stand still.
+ */
+export const WINDMILL_BLADES = {
+  hub: { y: 0.92, z: -0.2 },
+  counts: [4, 6],
+  length: 0.5,
+  rps: [0.18, 0.24, 0.36],
+} as const; // TUNE
 
 /** TUNE: how far a napping works' colours dim towards `napDusk` (0 none, 1 all). */
 export const NAP_DIM = 0.5;
@@ -157,3 +197,28 @@ export const GLOW = 1.1; // TUNE
  * units (a level-1 fire is ~1 across), sRGB, and its alpha at the middle.
  */
 export const FIRE_POOL = { radius: 1.1, color: '#ff8a3a', alpha: 0.38 } as const; // TUNE
+
+/**
+ * How much bigger each Clockwork Isle machine stands than it is modelled
+ * (#874 C5a): next to the Ember Den, a Keeper and the dome they read at home
+ * building scale, squat ones (Sorter, Depot, Bench, Wrapper) and tall ones
+ * (Windmill, Beacon) alike. The windmill's hub and sails take the same factor
+ * (`map/blade-field.ts`). The squat ones are also centred on their tile
+ * first, so a conveyor or a cart doesn't pull the toy off the middle.
+ */
+export const MACHINE_SCALE: Readonly<Record<string, number>> = {
+  windmill: 1.3,
+  sorter: 1.3,
+  'rail-depot': 1.25,
+  'research-bench': 1.3,
+  'clockwork-beacon': 1.2,
+  'gift-wrapper': 1.4,
+}; // TUNE
+
+/** The machines whose body is centred on its tile before scaling (the rest are symmetric). */
+export const MACHINE_CENTRED: ReadonlySet<string> = new Set([
+  'sorter',
+  'rail-depot',
+  'research-bench',
+  'gift-wrapper',
+]);
