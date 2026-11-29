@@ -184,7 +184,9 @@ export const RESOURCES: Resource[] = [
     name: 'Parts',
     description: 'Cogs, springs and bolts from a Scrap Heap. Tinkerers love them!',
     kind: 'gathered',
-    gather: { seconds: 30 * 60, quantity: 2 }, // TUNE:
+    // TUNE: owner G5 (2026-11-29): an hour, not half an hour, so Wave 1's
+    // Parts don't pile up (`pnpm sim:clockwork`); a squishy takes 2 h a gather.
+    gather: { seconds: 60 * 60, quantity: 2 },
   },
   {
     id: 'blueprints',
