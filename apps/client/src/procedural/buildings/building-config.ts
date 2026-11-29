@@ -118,6 +118,7 @@ export const BUILDING_COLORS = {
   // Clockwork Isle machines (#874 C5a, mockup M3): brick, painted wood,
   // riveted iron, copper going green, brass gauges, soft steam.
   cwBrick: '#c8574c', // TUNE: the Windmill's plinth, the Sorter's walls
+  cwBrickLo: '#a2423a', // TUNE: the mortar courses between bricks
   cwCream: '#f6e7cc', // TUNE: a level-1 Windmill's painted planks, the Bench cabin
   cwCreamLo: '#d9c3a0', // TUNE
   cwTeal: '#62b5ae', // TUNE: a level-2 Windmill, the Depot shed
@@ -140,6 +141,7 @@ export const BUILDING_COLORS = {
   cwBlueprint: '#4f8fc0', // TUNE
   cwBolt: '#ffd23f', // TUNE: the "needs power" bolt
   cwBeaconGlass: '#ffe9a8', // TUNE
+  cwWindowNight: '#ffcf6a', // TUNE: a working machine's window and lamp light at night (the shared glow mesh)
 } as const;
 
 /**
@@ -151,9 +153,9 @@ export const BUILDING_COLORS = {
  * 150 %). Resting windmills, reduced motion, a low tier and WebGPU stand still.
  */
 export const WINDMILL_BLADES = {
-  hub: { y: 0.92, z: -0.2 },
+  hub: { y: 1.42, z: -0.2 },
   counts: [4, 6],
-  length: 0.5,
+  length: 0.56,
   rps: [0.18, 0.24, 0.36],
 } as const; // TUNE
 
@@ -207,7 +209,7 @@ export const FIRE_POOL = { radius: 1.1, color: '#ff8a3a', alpha: 0.38 } as const
  * first, so a conveyor or a cart doesn't pull the toy off the middle.
  */
 export const MACHINE_SCALE: Readonly<Record<string, number>> = {
-  windmill: 1.3,
+  windmill: 1.5,
   sorter: 1.3,
   'rail-depot': 1.25,
   'research-bench': 1.3,
@@ -222,3 +224,11 @@ export const MACHINE_CENTRED: ReadonlySet<string> = new Set([
   'research-bench',
   'gift-wrapper',
 ]);
+
+/**
+ * A working machine's windows and lamps at night (#874 C5c): ONE
+ * thin-instanced emissive mesh for every machine on the map (one draw call,
+ * and none by day or with no working machine). Each light is a box stood a
+ * little proud of its window, `grow` times bigger across and `lift` deeper.
+ */
+export const MACHINE_GLOW = { grow: 1.18, lift: 0.012, strength: 1.25 } as const; // TUNE

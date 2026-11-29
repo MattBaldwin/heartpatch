@@ -835,6 +835,12 @@ test('keeps a Clockwork Isle with wires, rails, wind and frost in its budget (#8
   expect(machines.blades ?? 0).toBeGreaterThan(0);
   expect(machines.drawCalls).toBeLessThanOrEqual(CLOCKWORK_BUDGET.drawCalls);
   expect(machines.activeTriangles).toBeLessThanOrEqual(CLOCKWORK_BUDGET.nearTriangles);
+  // The same at night (#874 C5c): the working machines' windows light up in ONE shared mesh,
+  // so the worst case is the day's plus at most one.
+  const machinesNight = await measure('patch=clockwork&lines=1&wind=1&built=1&machines=1&night=1');
+  expect(machinesNight.drawCalls).toBeLessThanOrEqual(CLOCKWORK_BUDGET.drawCalls + 1);
+  expect(machinesNight.drawCalls).toBeLessThanOrEqual(machines.drawCalls + 1);
+  expect(machinesNight.activeTriangles).toBeLessThanOrEqual(CLOCKWORK_BUDGET.nearTriangles);
   // Christmas at night (snow falls through the season, the frost stays).
   const snowy = await measure('patch=clockwork&lines=1&wind=1&season=christmas&night=1');
   expect(snowy.frost).toBe(true);

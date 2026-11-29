@@ -18,6 +18,7 @@ import {
   type BuildingLook,
   type BuildingModel,
 } from './building-models.js';
+import { lightMatrix, MachineGlow, type GlowInstance } from './machine-glow.js';
 
 // Draws every building in a scene cheaply (CLAUDE.md rule 8): one mesh per
 // building look (a lit and an out Hearthfire are two), shared by every
@@ -74,6 +75,8 @@ export class BuildingField {
   readonly #glow: StandardMaterial;
   /** The soft pool of light under every lit fire: one mesh, one instance per fire. */
   readonly #pool: Mesh;
+  /** Working machines' windows at night: one mesh for all of them (#874 C5c). */
+  readonly #lights: MachineGlow;
   #stats: BuildingFieldStats = { buildings: 0, meshes: 0, lit: 0 };
 
   constructor(scene: Scene) {
@@ -94,6 +97,12 @@ export class BuildingField {
     glow.alphaMode = Constants.ALPHA_DISABLE;
     this.#glow = glow;
     this.#pool = firePool(scene);
+    this.#lights = new MachineGlow(scene);
+  }
+
+  /** Night: working machines' windows and lamps light up (one shared mesh). */
+  setNight(night: boolean): void {
+    this.#lights.setNight(night);
   }
 
   /** Replaces every building drawn with these. */
@@ -150,6 +159,15 @@ export class BuildingField {
         if (matrices.length > 0) meshes++;
       }
     }
+    const lights: GlowInstance[] = [];
+    for (const [key, model] of this.#models) {
+      for (const placement of byKey.get(key)?.matrices ?? []) {
+        for (const light of model.lights) {
+          lights.push({ matrix: lightMatrix(light, placement), always: light.always });
+        }
+      }
+    }
+    this.#lights.set(lights);
     setInstances(this.#pool, pools, true);
     if (pools.length > 0) meshes++;
     this.#stats = { buildings: placements.length, meshes, lit };
@@ -179,7 +197,10 @@ export class BuildingField {
   }
 
   get stats(): BuildingFieldStats {
-    return this.#stats;
+    // The shared night-glow mesh is a draw call too, while it is lit.
+    return this.#lights.stats.drawn
+      ? { ...this.#stats, meshes: this.#stats.meshes + 1 }
+      : this.#stats;
   }
 
   dispose(): void {
@@ -190,6 +211,7 @@ export class BuildingField {
     this.#models.clear();
     this.#body.dispose();
     this.#glow.dispose();
+    this.#lights.dispose();
     // The pool owns its overlay material, so it goes too.
     this.#pool.dispose(false, true);
   }

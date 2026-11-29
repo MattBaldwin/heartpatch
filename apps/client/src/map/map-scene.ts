@@ -913,6 +913,8 @@ export class MapScene {
     if (this.christmas) Object.assign(this.snow, snowLight(this.snowCover, night));
     // A Clockwork Isle's frost turns moonlit (#874): no draw call, no recompile.
     if (this.frost) this.frost.night = night;
+    // Working machines' windows and lamps light up: one shared mesh (#874 C5c).
+    this.buildings.setNight(night);
   }
 
   /** The snow uniform's values now (#37): caps' cover and the moon lift. */
