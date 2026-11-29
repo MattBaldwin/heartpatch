@@ -134,17 +134,17 @@ export function worksBuildCards(
 ): WorksBuildCard[] {
   if (me === null || tile.ownerUserId !== me || tile.homeSlot !== null) return [];
   // One Bench and one Depot a home (`maxPerHome`): once mine stands, its card goes.
-  const mine = new Set(
-    view.tiles
-      .filter((t) => t.ownerUserId === me)
-      .flatMap((t) => t.buildings.map((x) => x.buildingId)),
-  );
+  const mine = new Map<string, number>();
+  for (const t of view.tiles) {
+    if (t.ownerUserId !== me) continue;
+    for (const x of t.buildings) mine.set(x.buildingId, (mine.get(x.buildingId) ?? 0) + 1);
+  }
   if (tile.homestead !== 'joined' || tile.clearing || tile.buildings.length > 0) return [];
   const patchType = view.map.patchType ?? 'cozy';
   const cards = WORKS_BUILDINGS.filter(
     (b) =>
       isBuildableOn(HOME_BASE_RULES, b, patchType) &&
-      !(b.maxPerHome !== undefined && mine.has(b.id)),
+      !(b.maxPerHome !== undefined && (mine.get(b.id) ?? 0) >= b.maxPerHome),
   ).flatMap((b): WorksBuildCard[] => {
     const spot = homesteadSpot(tile, b);
     if (spot === undefined) return [];

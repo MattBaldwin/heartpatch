@@ -1828,11 +1828,7 @@ export function createHomeScreen(options: HomeScreenOptions): HomeScreen {
           b,
           'resource',
           'works',
-          clockworkPlainLines(
-            [worksDescription(b.buildingId), bench.line],
-            portrait,
-            unpoweredLines(b),
-          ),
+          clockworkPlainLines([bench.line], portrait, unpoweredLines(b)),
           [open],
           true,
         );

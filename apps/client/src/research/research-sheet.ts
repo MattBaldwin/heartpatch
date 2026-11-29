@@ -47,6 +47,8 @@ export interface Research {
 
 /** The countdown is redrawn this often while the sheet is open. */
 const TICK_MS = 1_000; // TUNE: a minute-sized countdown needs no faster
+/** A ready node's claim is asked again no sooner than this, so a bad connection isn't hammered. */
+const RETRY_MS = 8_000; // TUNE
 
 export function createResearch(options: ResearchOptions): Research {
   const api = options.api ?? researchApi;
@@ -94,6 +96,10 @@ export function createResearch(options: ResearchOptions): Research {
   let view: ResearchView | null = null;
   let items: ItemCounts = {};
   let working = false;
+  /** A read is out: never two at once. */
+  let loading = false;
+  /** When the last read started, so a failing read waits before the next try. */
+  let lastLoadMs = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   /** Bumps when the sheet closes or reopens, so a late answer is dropped. */
   let generation = 0;
@@ -185,18 +191,24 @@ export function createResearch(options: ResearchOptions): Research {
   async function load(expectReady: boolean): Promise<void> {
     const id = mapId;
     const at = generation;
-    if (!id) return;
+    if (!id || loading) return;
+    loading = true;
+    lastLoadMs = options.now();
     try {
       const [v, bag] = await Promise.all([api.view(id), loadItems(id)]);
       if (at !== generation) return;
+      const hadGoing = view?.going != null;
       view = v;
       items = bag;
       render();
-      // The read claims a ready job: its Blueprints are in the bag now.
-      onChanged();
-      if (expectReady && v.going === null) say(RESEARCH_SHEET_TEXT.done);
+      // The read claims a ready job: its Blueprints are in the bag now, so the
+      // bag and home read again, but only when something was waiting to land.
+      if (expectReady || (hadGoing && v.going === null)) onChanged();
+      if ((expectReady || hadGoing) && v.going === null) say(RESEARCH_SHEET_TEXT.done);
     } catch (err) {
-      if (at === generation) say(messageOf(err) || RESEARCH_SHEET_TEXT.oops);
+      if (at === generation) say(messageOf(err));
+    } finally {
+      loading = false;
     }
   }
 
@@ -226,15 +238,24 @@ export function createResearch(options: ResearchOptions): Research {
     } catch (err) {
       if (at === generation) say(messageOf(err));
     } finally {
-      working = false;
-      if (at === generation) render();
+      // A start that outlived its sheet must not free the next sheet's Start buttons.
+      if (at === generation) {
+        working = false;
+        render();
+      }
     }
   }
 
   function tick(): void {
     if (!isOpen || !view) return;
     const going = view.going;
-    if (going && Date.parse(going.readyAt) <= options.now() && !working) {
+    if (
+      going &&
+      Date.parse(going.readyAt) <= options.now() &&
+      !working &&
+      !loading &&
+      options.now() - lastLoadMs >= RETRY_MS
+    ) {
       // Ready: read again, which claims it and shows the ta-da.
       void load(true);
       return;
@@ -246,6 +267,7 @@ export function createResearch(options: ResearchOptions): Research {
     if (!isOpen) return;
     isOpen = false;
     generation += 1;
+    loading = false;
     if (timer) clearInterval(timer);
     timer = null;
     sheet.hidden = true;
@@ -263,6 +285,8 @@ export function createResearch(options: ResearchOptions): Research {
       mapId = options.mapId();
       if (!mapId) return;
       generation += 1;
+      if (timer) clearInterval(timer);
+      loading = false;
       bench = target;
       onChanged = changed;
       view = null;

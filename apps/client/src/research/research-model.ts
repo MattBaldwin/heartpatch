@@ -34,8 +34,6 @@ export const RESEARCH_SHEET_TEXT = {
   short: (n: number, item: string) => `Need ${String(n)} more ${itemName(item)} ${itemIcon(item)}`,
   takes: (wait: string) => `Takes ${wait}`,
   gives: (n: number) => `📜 ${String(n)} ${n === 1 ? 'blueprint' : 'blueprints'}`,
-  /** The sheet when the read or a command fails. */
-  oops: 'Oops, the Bench wobbled. Try again!',
   empty: 'Everything here is learned. More ideas are coming!',
   started: (name: string) => `Tinkering ${name}! Come back soon.`,
   done: RESEARCH_TEXT.done,

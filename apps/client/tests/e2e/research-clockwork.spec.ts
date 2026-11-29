@@ -83,7 +83,7 @@ test('builds a Windmill and a Research Bench on a Clockwork Isle and starts a no
     'Built! Your Research Bench is getting to work 🔨',
   );
   await selectTile(page, benchAt);
-  await expect(page.getByTestId('tile-works-extra')).toContainText('Tinker up new blueprints!');
+  await expect(page.getByTestId('tile-works-note')).toContainText('Tinker up new blueprints!');
   await page.getByTestId('tile-bench-open').tap();
   const sheet = page.getByTestId('research-sheet');
   await expect(sheet).toBeVisible();
@@ -104,7 +104,7 @@ test('builds a Windmill and a Research Bench on a Clockwork Isle and starts a no
 
   // The Bench's card shows the same job going, from the server's home.
   await selectTile(page, benchAt);
-  await expect(page.getByTestId('tile-works-extra')).toContainText('Tinkering… ready in');
+  await expect(page.getByTestId('tile-works-note')).toContainText('Tinkering… ready in');
   const research = await api<{ going: { nodeId: string } | null }>(
     page,
     'GET',

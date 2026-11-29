@@ -92,6 +92,8 @@ export const WORKS_CARD_TEXT = {
 // Clockwork Isle text (#874 C5b, plan §7): the cut-off machine, the wind chip, the Bench.
 export const CLOCKWORK_TEXT = {
   needsWire: 'Needs a wire to a Windmill ⚡',
+  /** A machine with no upkeep in Wave 1 (not the napping line "Free while it sleeps"). */
+  free: 'No upkeep. Free to run ✨',
   wireHint: "Lay wires from land that's joined up to home!",
   /** The Windmill's chip by its tile's wind (mockup M3: blue, `PublicTile.wind` 1–3). */
   wind: {
@@ -268,9 +270,11 @@ export function worksCard(
     next,
     // A napping homestead owes nothing (#601 owner decision Q4); Wave 1's machines owe nothing.
     upkeep:
-      state === 'napping' || p.upkeep === 0
+      state === 'napping'
         ? RESOURCE_TEXT.upkeepFree
-        : RESOURCE_TEXT.upkeep(p.upkeep),
+        : p.upkeep === 0
+          ? CLOCKWORK_TEXT.free
+          : RESOURCE_TEXT.upkeep(p.upkeep),
     collect: Object.values(p.ready).some((n) => n > 0),
   };
 }

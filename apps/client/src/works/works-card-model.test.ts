@@ -254,8 +254,12 @@ describe('Clockwork Isle cards (#874 C5b)', () => {
       hint: "Lay wires from land that's joined up to home!",
       next: null,
       chip: null,
-      upkeep: 'Free while it sleeps',
+      upkeep: 'No upkeep. Free to run ✨',
     });
+    // Napping still says it sleeps free.
+    expect(worksCard(sorter({}, true), { homestead: 'paused' }, NOW)?.upkeep).toBe(
+      'Free while it sleeps',
+    );
   });
 
   it('the badge clears the moment the server stops saying it', () => {
@@ -308,6 +312,7 @@ describe('Clockwork Isle cards (#874 C5b)', () => {
   it('keeps every Clockwork line short and kind (style guide)', () => {
     const lines = [
       CLOCKWORK_TEXT.needsWire,
+      CLOCKWORK_TEXT.free,
       CLOCKWORK_TEXT.wireHint,
       ...Object.values(CLOCKWORK_TEXT.wind),
       CLOCKWORK_TEXT.benchIdle,
