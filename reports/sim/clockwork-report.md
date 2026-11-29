@@ -1,6 +1,6 @@
 # Clockwork Isle balance (`pnpm sim:clockwork`)
 
-#874 Wave 1, lane C6. 14 days from 2026-12-01, a casual and an engaged kid on one Clockwork Isle homestead, every number read from the data (`BUILDINGS`, `POWER_RULES`, `RAIL_RULES`, `RESEARCH_TREE`, `RESOURCES`, `JOB_RULES`, `GLIMMER_SWAP`). Each kid runs twice: with the research tree as the data has it, and with the owner's Blueprint ruling (supervisor 58, 2026-11-28: tier 1 grants 8). 4 runs in 0.8 s.
+#874 Wave 1, lane C6. 14 days from 2026-12-01, a casual and an engaged kid on one Clockwork Isle homestead, every number read from the data (`BUILDINGS`, `POWER_RULES`, `RAIL_RULES`, `RESEARCH_TREE`, `RESOURCES`, `JOB_RULES`, `GLIMMER_SWAP`). Each kid runs twice: with the research tree as the data has it, and with the owner's Blueprint ruling (supervisor 58, 2026-11-28: tier 1 grants 8). 4 runs in 0.5 s.
 
 ## Guards (with the ruling)
 
@@ -10,8 +10,8 @@
 | casual kid builds a Sorter by day 7 | day 3 | ✅ |
 | Spark Jars never run negative (every run) | least 0 | ✅ |
 | casual kid: Parts income ≥ Parts spend over 14 days | 216 in, 51 spent | ✅ |
-| engaged kid: Parts income ≥ Parts spend over 14 days | 1580 in, 169 spent | ✅ |
-| engaged kid's Beacon by day 10 | day 1 | ✅ |
+| engaged kid: Parts income ≥ Parts spend over 14 days | 782 in, 167 spent | ✅ |
+| engaged kid's Beacon by day 10 | day 2 | ✅ |
 | engaged kid wraps at most 2 presents a day | most 1 a day | ✅ |
 
 ## Summary
@@ -20,8 +20,8 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | casual | data (6) | 1 | 3 | 4 | — | done | 4 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
 | casual | ruling (8) | 1 | 3 | 4 | — | done | 4 / 3 | 216 / 51 | 624 / 114 | 0 (0) |
-| engaged | data (6) | 1 | 2 | 1 | 2 | stuck on sorter L2 (short 2 blueprints) | 6 / 6 | 1580 / 149 | 1408 / 300 | 12 (1) |
-| engaged | ruling (8) | 1 | 2 | 1 | 2 | done | 8 / 8 | 1580 / 169 | 1408 / 300 | 12 (1) |
+| engaged | data (6) | 1 | 2 | 2 | 3 | stuck on sorter L2 (short 2 blueprints) | 6 / 6 | 782 / 147 | 1372 / 299 | 11 (1) |
+| engaged | ruling (8) | 1 | 2 | 2 | 3 | done | 8 / 8 | 782 / 167 | 1372 / 299 | 11 (1) |
 
 ## Blueprint balance
 
@@ -52,9 +52,9 @@ How C3 splits the extra two is C3's call; the sim's split (`grantsOverride` in `
 | 1 | 36 | 48 | 72 |
 | 2 | 54 | 72 | 108 |
 
-A works cycle runs at `JOB_RULES.work.cyclePercent` (200 %) like every works building, so a level-1 Windmill at wind 2 makes 2 an hour, not the 4 the row's comment says.
+A works cycle runs at `JOB_RULES.work.cyclePercent` (200 %) like every works building, so a level-1 Windmill at wind 2 makes 2 an hour, as the row's comment says (supervisor 61 kept that pace: Spark Jars are oversupplied).
 
-## Proposed upkeep (Wave 1 sets none)
+## Proposed upkeep (for Wave 2; the owner keeps Wave 1 upkeep-free, G5 2026-11-29)
 
 A day's output at sell price, less what it eats (fed every cycle), at wind 2; upkeep at 15–25 % of it (owner decision 2026-10-22). Proposals only; no data changed.
 
@@ -89,20 +89,20 @@ A day's output at sell price, less what it eats (fed every cycle), at wind 2; up
 
 | day | bought | Spark | Parts | Blueprints | Greens | Treats | presents |
 |---|---|---|---|---|---|---|---|
-| 1 | windmill L1, research-bench L1, research bright-bulbs, rail-depot L1, rail to heap 1, research sorting, clockwork-beacon L1 | 17 | 5 | 2 | 32 | 0 | 0 |
-| 2 | sorter L1, research wrapping, gift-wrapper L1, rail to heap 2, research tidy-rails, windmill L2, research-bench L2 | 70 | 39 | 3 | 20 | 78 | 0 |
-| 3 | rail-depot L2, sorter L2 | 151 | 113 | 0 | 8 | 154 | 1 |
-| 4 | — | 238 | 231 | 0 | 8 | 212 | 2 |
-| 5 | — | 325 | 349 | 0 | 8 | 270 | 3 |
-| 6 | — | 412 | 467 | 0 | 8 | 328 | 4 |
-| 7 | — | 499 | 585 | 0 | 8 | 386 | 5 |
-| 8 | — | 586 | 703 | 0 | 8 | 444 | 6 |
-| 9 | — | 673 | 821 | 0 | 8 | 502 | 7 |
-| 10 | — | 760 | 939 | 0 | 8 | 560 | 8 |
-| 11 | — | 847 | 1057 | 0 | 8 | 618 | 9 |
-| 12 | — | 934 | 1175 | 0 | 8 | 676 | 10 |
-| 13 | — | 1021 | 1293 | 0 | 8 | 734 | 11 |
-| 14 | — | 1108 | 1411 | 0 | 8 | 792 | 12 |
+| 1 | windmill L1, research-bench L1, research bright-bulbs | 21 | 6 | 0 | 32 | 0 | 0 |
+| 2 | rail-depot L1, rail to heap 1, research sorting, clockwork-beacon L1, sorter L1, research wrapping | 81 | 1 | 1 | 64 | 12 | 0 |
+| 3 | gift-wrapper L1, rail to heap 2, research tidy-rails, windmill L2, research-bench L2 | 116 | 13 | 3 | 8 | 156 | 0 |
+| 4 | rail-depot L2, sorter L2 | 203 | 35 | 0 | 8 | 214 | 1 |
+| 5 | — | 290 | 93 | 0 | 8 | 272 | 2 |
+| 6 | — | 377 | 151 | 0 | 8 | 330 | 3 |
+| 7 | — | 464 | 209 | 0 | 8 | 388 | 4 |
+| 8 | — | 551 | 267 | 0 | 8 | 446 | 5 |
+| 9 | — | 638 | 325 | 0 | 8 | 504 | 6 |
+| 10 | — | 725 | 383 | 0 | 8 | 562 | 7 |
+| 11 | — | 812 | 441 | 0 | 8 | 620 | 8 |
+| 12 | — | 899 | 499 | 0 | 8 | 678 | 9 |
+| 13 | — | 986 | 557 | 0 | 8 | 736 | 10 |
+| 14 | — | 1073 | 615 | 0 | 8 | 794 | 11 |
 
 ## What the model leaves out
 
