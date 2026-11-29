@@ -1,6 +1,7 @@
 import {
   EXPLORE_RULES,
   GAME_DATA,
+  RESEARCH_TREE,
   HOME_BASE_RULES,
   JOB_RULES,
   RESOURCE_BUILDING_RULES,
@@ -33,14 +34,21 @@ const HOMESTEAD_KINDS: ReadonlySet<Building['kind']> = new Set([
   'canal',
   'shelter',
   'vane',
+  // Clockwork Isle (#874 C5b): the Research Bench, the Rail Depot and the Beacon.
+  'research',
+  'depot',
+  'lights',
 ]);
 
 /**
- * Every Wild Isle homestead building, in data order. Clockwork Isle works
- * (#874) get their cards with lane C5.
+ * Every Wild Isle and Clockwork Isle homestead building, in data order. The
+ * Clockwork Gift Wrapper is left out until December's card (it has a season).
  */
 export const WORKS_BUILDINGS: readonly Building[] = GAME_DATA.buildings.filter(
-  (b) => HOMESTEAD_KINDS.has(b.kind) && b.patchTypes?.includes('wild-isle') === true,
+  (b) =>
+    HOMESTEAD_KINDS.has(b.kind) &&
+    (b.patchTypes?.includes('wild-isle') === true ||
+      (b.patchTypes?.includes('clockwork-isle') === true && b.season === undefined)),
 );
 
 /** How far canals carry water: the Canal's `maxRun`, as the server reads it. */
@@ -67,6 +75,8 @@ export const WORKS_TEXT = {
   makes: (resource: string, perHour: number) =>
     `${itemIcon(resource)} ${String(perHour)} ${itemName(resource)} an hour, all by itself`,
   built: (name: string) => `Built! Your ${name} is getting to work 🔨`,
+  /** A Clockwork machine that waits on a research node (the server says no until it's known). */
+  needsResearch: (node: string) => `Needs ${node} research first. 🔬`,
 } as const;
 
 /** A works Build card, and where on the tile it goes. */
@@ -123,26 +133,42 @@ export function worksBuildCards(
   me: string | null,
 ): WorksBuildCard[] {
   if (me === null || tile.ownerUserId !== me || tile.homeSlot !== null) return [];
+  // One Bench and one Depot a home (`maxPerHome`): once mine stands, its card goes.
+  const mine = new Set(
+    view.tiles
+      .filter((t) => t.ownerUserId === me)
+      .flatMap((t) => t.buildings.map((x) => x.buildingId)),
+  );
   if (tile.homestead !== 'joined' || tile.clearing || tile.buildings.length > 0) return [];
   const patchType = view.map.patchType ?? 'cozy';
-  const cards = WORKS_BUILDINGS.filter((b) => isBuildableOn(HOME_BASE_RULES, b, patchType)).flatMap(
-    (b): WorksBuildCard[] => {
-      const spot = homesteadSpot(tile, b);
-      if (spot === undefined) return [];
-      return [
-        {
-          id: b.id,
-          icon: buildingIcon(b.id),
-          name: b.name,
-          effect: worksEffect(b),
-          cost: buildCost(b),
-          area: 'spot',
-          blocked: worksWaterProblem(b, tile, view.tiles),
-          craft: null,
-          spot,
-        },
-      ];
-    },
-  );
+  const cards = WORKS_BUILDINGS.filter(
+    (b) =>
+      isBuildableOn(HOME_BASE_RULES, b, patchType) &&
+      !(b.maxPerHome !== undefined && mine.has(b.id)),
+  ).flatMap((b): WorksBuildCard[] => {
+    const spot = homesteadSpot(tile, b);
+    if (spot === undefined) return [];
+    return [
+      {
+        id: b.id,
+        icon: buildingIcon(b.id),
+        name: b.name,
+        effect: worksEffect(b),
+        cost: buildCost(b),
+        area: 'spot',
+        blocked: worksWaterProblem(b, tile, view.tiles),
+        craft: null,
+        ...(b.requiresResearch !== undefined
+          ? { hint: WORKS_TEXT.needsResearch(researchName(b.requiresResearch)) }
+          : {}),
+        spot,
+      },
+    ];
+  });
   return [...cards.filter((c) => c.blocked === null), ...cards.filter((c) => c.blocked !== null)];
+}
+
+/** A research node's name from the tree (data), or its id if the tree lacks it. */
+function researchName(nodeId: string): string {
+  return RESEARCH_TREE.nodes.find((n) => n.id === nodeId)?.name ?? nodeId;
 }

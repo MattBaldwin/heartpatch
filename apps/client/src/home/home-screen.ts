@@ -72,12 +72,15 @@ import {
 import { FIX_TEXT, repairOffer } from '../weather/repair-offer.js';
 import type { BuildingPortraits } from '../procedural/portraits.js';
 import {
+  CLOCKWORK_TEXT,
+  benchCard,
+  unpoweredLines,
   worksCard,
   worksDescription,
   worksHere,
   worksPortraitLook,
 } from '../works/works-card-model.js';
-import { worksCardLines, worksPlainLines, worksPortrait } from '../works/works-card.js';
+import { clockworkPlainLines, worksCardLines, worksPortrait } from '../works/works-card.js';
 import { bringKnockedIntoView, fixRow } from '../weather/knocked-view.js';
 import { homeTileLines } from './home-tile-info.js';
 import { createHomeNameSheet } from './home-name-sheet.js';
@@ -150,6 +153,11 @@ export interface HomeScreenOptions {
   onJobs?: (mapId: string, at?: { q: number; r: number }) => void;
   /** "Open" on my Crafting Factory's tile card (#295): its batches sheet. */
   onOpenFactory?: () => void;
+  /**
+   * "Open Bench" on my Research Bench's tile card (#874): its research sheet.
+   * `refresh` reads the home again, for after a claim or a start.
+   */
+  onOpenBench?: (bench: { id: string; level: number; ready: boolean }, refresh: () => void) => void;
   /** "Collect" on a resource building's tile card (#601 Q3): runs a settle, which banks it. */
   onCollect?: () => Promise<void>;
   /** "Upkeep" on a resource building's tile card (#601 Q5): the Heart Coins sheet's upkeep order. */
@@ -1798,11 +1806,42 @@ export function createHomeScreen(options: HomeScreenOptions): HomeScreen {
     const portrait = worksPortrait(options.portraits, worksPortraitLook(b, tile));
     const card = worksCard(b, tile, now, current.items);
     if (!card) {
+      // Clockwork Isle (#874): the Bench opens its sheet; a machine waiting for a wire says so.
+      if (b.buildingId === 'research-bench') {
+        const bench = benchCard(b, now);
+        const open = tileButton(
+          CLOCKWORK_TEXT.openBench,
+          () => {
+            options.onOpenBench?.(
+              { id: b.id, level: b.level, ready: bench.state === 'ready' },
+              () => {
+                home = null;
+                void loadForPanel();
+              },
+            );
+          },
+          'tile-bench-open',
+          'small',
+        );
+        if (!options.onOpenBench) open.disabled = true;
+        return standingNodes(
+          b,
+          'resource',
+          'works',
+          clockworkPlainLines(
+            [worksDescription(b.buildingId), bench.line],
+            portrait,
+            unpoweredLines(b),
+          ),
+          [open],
+          true,
+        );
+      }
       return standingNodes(
         b,
         'resource',
         'works',
-        worksPlainLines(worksDescription(b.buildingId), portrait),
+        clockworkPlainLines([worksDescription(b.buildingId)], portrait, unpoweredLines(b)),
         [],
       );
     }

@@ -68,3 +68,22 @@
   font-weight: 700;
   line-height: 1.3;
 }
+
+/* Clockwork Isle (#874 C5b): the wind chip is blue, the cut-off badge is brass (mockup M2). */
+.works-weather-wind {
+  background: #e2ecfb;
+  color: #2f4f86;
+}
+
+.works-unpowered {
+  display: block;
+  text-align: center;
+}
+
+.works-unpowered-hint {
+  display: block;
+  margin-top: 2px;
+  color: #a0702f;
+  font-size: 13px;
+  font-weight: 700;
+}

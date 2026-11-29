@@ -123,6 +123,7 @@ const E2E_GROUPS = [
     'heart-coins',
     'layout-overlaps',
     'lines',
+    'research-clockwork',
     'long-night',
     'map',
     'next-up',

@@ -1,11 +1,14 @@
-import type { BuildingProduction, MyBuilding } from '@heartpatch/shared';
+import { findAvoidedWords, type BuildingProduction, type MyBuilding } from '@heartpatch/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildingPortraits } from '../procedural/portraits.js';
 import { WORKS_BUILDINGS } from './works-model.js';
 import { askPortrait } from './works-card.js';
 import {
+  CLOCKWORK_TEXT,
   WORKS_CARD_TEXT,
   WORKS_PORTRAIT_PX,
+  benchCard,
+  unpoweredLines,
   worksCard,
   worksChip,
   worksDescription,
@@ -226,5 +229,95 @@ describe('which buildings get the card', () => {
     expect(worksHere(home, { q: 1, r: 0 })).toBeUndefined();
     expect(worksHere(home, { q: 2, r: 0 })?.buildingId).toBe('seawall');
     expect(worksDescription('seawall')).toContain('wall');
+  });
+});
+
+describe('Clockwork Isle cards (#874 C5b)', () => {
+  const sorter = (over: Partial<BuildingProduction> = {}, unpowered?: true) => ({
+    buildingId: 'sorter',
+    level: 1,
+    production: production({
+      resource: 'treats',
+      perCycle: 3,
+      eats: { spark: 1, greens: 2 },
+      upkeep: 0,
+      ...over,
+    }),
+    ...(unpowered ? { unpowered } : {}),
+  });
+
+  it('a Sorter the server says is unpowered shows the wire badge, whatever the bag holds', () => {
+    const card = worksCard(sorter({ short: { spark: 1 } }, true), joined, NOW);
+    expect(card).toMatchObject({
+      state: 'unpowered',
+      line: 'Needs a wire to a Windmill ⚡',
+      hint: "Lay wires from land that's joined up to home!",
+      next: null,
+      chip: null,
+      upkeep: 'Free while it sleeps',
+    });
+  });
+
+  it('the badge clears the moment the server stops saying it', () => {
+    const card = worksCard(sorter(), joined, NOW);
+    expect(card?.state).toBe('running');
+    expect(card?.hint).toBeNull();
+    expect(card?.line).toContain('Turns');
+  });
+
+  it('a napping homestead or paused upkeep outranks the badge', () => {
+    expect(worksCard(sorter({}, true), { homestead: 'paused' }, NOW)?.state).toBe('napping');
+  });
+
+  it('a Windmill wears a wind chip by its tile wind, and none without a wind', () => {
+    const mill = {
+      buildingId: 'windmill',
+      level: 1,
+      production: production({ resource: 'spark', eats: undefined, upkeep: 0 }),
+    };
+    expect(worksCard(mill, { ...joined, wind: 3 }, NOW)?.wind).toEqual({
+      text: '❄️ Brrr! Fast',
+      tone: 'wind',
+    });
+    expect(worksCard(mill, { ...joined, wind: 1 }, NOW)?.wind?.text).toBe('💨 Slow wind');
+    expect(worksCard(mill, joined, NOW)?.wind).toBeNull();
+    // Only a Windmill (a wind building) has one.
+    expect(worksCard(sorter(), { ...joined, wind: 3 }, NOW)?.wind).toBeNull();
+  });
+
+  it('the Bench card: idle, going with a countdown, then ready', () => {
+    expect(benchCard({}, NOW)).toEqual({ state: 'idle', line: 'Tinker up new blueprints!' });
+    const going = {
+      research: { nodeId: 'sorting', readyAt: new Date(NOW + 2 * 3600_000).toISOString() },
+    };
+    expect(benchCard(going, NOW)).toEqual({ state: 'going', line: 'Tinkering… ready in 2h' });
+    expect(benchCard(going, NOW + 3 * 3600_000)).toEqual({
+      state: 'ready',
+      line: 'Ta-da! New blueprints in your bag 📜',
+    });
+  });
+
+  it('a machine without production (the Beacon) still gets the wire lines when unpowered', () => {
+    expect(unpoweredLines({})).toEqual([]);
+    expect(unpoweredLines({ unpowered: true })).toEqual([
+      CLOCKWORK_TEXT.needsWire,
+      CLOCKWORK_TEXT.wireHint,
+    ]);
+  });
+
+  it('keeps every Clockwork line short and kind (style guide)', () => {
+    const lines = [
+      CLOCKWORK_TEXT.needsWire,
+      CLOCKWORK_TEXT.wireHint,
+      ...Object.values(CLOCKWORK_TEXT.wind),
+      CLOCKWORK_TEXT.benchIdle,
+      CLOCKWORK_TEXT.openBench,
+      CLOCKWORK_TEXT.benchReady,
+      CLOCKWORK_TEXT.benchGoing('2h'),
+    ];
+    for (const line of lines) {
+      expect(line.length, line).toBeLessThanOrEqual(60);
+      expect(findAvoidedWords(line), line).toEqual([]);
+    }
   });
 });

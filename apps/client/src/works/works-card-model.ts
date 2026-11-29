@@ -1,9 +1,10 @@
-import type {
-  HomeResponse,
-  ItemCounts,
-  MyBuilding,
-  WeatherKind,
-  WorksBuilding,
+import {
+  RESEARCH_TEXT,
+  type HomeResponse,
+  type ItemCounts,
+  type MyBuilding,
+  type WeatherKind,
+  type WorksBuilding,
 } from '@heartpatch/shared';
 import { formatWait } from '../inventory/game-clock.js';
 import { itemName } from '../inventory/bag-view.js';
@@ -88,8 +89,32 @@ export const WORKS_CARD_TEXT = {
   usual: '⛅ Working as usual today',
 } as const;
 
-/** The chip's colour: up (green), down (peach), waiting (blue) or the same (soft). */
-export type WorksChipTone = 'up' | 'down' | 'waiting' | 'same';
+// Clockwork Isle text (#874 C5b, plan §7): the cut-off machine, the wind chip, the Bench.
+export const CLOCKWORK_TEXT = {
+  needsWire: 'Needs a wire to a Windmill ⚡',
+  wireHint: "Lay wires from land that's joined up to home!",
+  /** The Windmill's chip by its tile's wind (mockup M3: blue, `PublicTile.wind` 1–3). */
+  wind: {
+    1: '💨 Slow wind',
+    2: '💨 Good breeze',
+    3: '❄️ Brrr! Fast',
+  },
+  /** An idle Bench's line, and the button that opens it. */
+  benchIdle: 'Tinker up new blueprints!',
+  openBench: 'Open Bench',
+  /** A Bench whose node is ready: opening the sheet picks the blueprints up. */
+  benchReady: RESEARCH_TEXT.done,
+  /** "Tinkering… ready in 2h" */
+  benchGoing: (wait: string) => RESEARCH_TEXT.going(wait),
+} as const;
+
+/** The wind chip's words for a tile's wind (1 slow, 2 good, 3 big); out of range reads as the nearest. */
+function windText(wind: number): string {
+  return CLOCKWORK_TEXT.wind[wind <= 1 ? 1 : wind >= 3 ? 3 : 2];
+}
+
+/** The chip's colour: up (green), down (peach), waiting (blue), the same (soft) or wind (blue). */
+export type WorksChipTone = 'up' | 'down' | 'waiting' | 'same' | 'wind';
 
 export interface WorksChip {
   readonly text: string;
@@ -97,7 +122,7 @@ export interface WorksChip {
 }
 
 /** The five states of a works tile card. */
-export type WorksState = 'running' | 'full' | 'short' | 'paused' | 'napping';
+export type WorksState = 'running' | 'full' | 'short' | 'paused' | 'napping' | 'unpowered';
 
 export interface WorksCard {
   readonly state: WorksState;
@@ -112,6 +137,10 @@ export interface WorksCard {
   /** What it's doing, or its need line when short. */
   readonly line: string;
   readonly chip: WorksChip | null;
+  /** A Windmill's wind chip (its tile's wind), or null. */
+  readonly wind: WorksChip | null;
+  /** The gentle second line under "Needs a wire", or null. */
+  readonly hint: string | null;
   /** "Next batch in 12m" while running; what a batch eats while short. */
   readonly next: string | null;
   readonly upkeep: string;
@@ -159,8 +188,8 @@ function firstShort(short: ItemCounts | undefined): string | null {
  * its production.
  */
 export function worksCard(
-  b: Pick<MyBuilding, 'buildingId' | 'production'>,
-  tile: { homestead?: 'joined' | 'paused' | null },
+  b: Pick<MyBuilding, 'buildingId' | 'production' | 'unpowered'>,
+  tile: { homestead?: 'joined' | 'paused' | null; wind?: number },
   nowMs: number,
   bag?: Readonly<ItemCounts>,
 ): WorksCard | null {
@@ -174,11 +203,13 @@ export function worksCard(
       ? 'napping'
       : p.pausedAt !== null
         ? 'paused'
-        : need !== null
-          ? 'short'
-          : p.full
-            ? 'full'
-            : 'running';
+        : b.unpowered === true
+          ? 'unpowered'
+          : need !== null
+            ? 'short'
+            : p.full
+              ? 'full'
+              : 'running';
   const icon = itemIcon(p.resource);
   const max = p.maxCycles === null ? null : p.maxCycles * p.perCycle;
   const ready = p.ready[p.resource] ?? 0;
@@ -196,13 +227,15 @@ export function worksCard(
       ? RESOURCE_TEXT.napping
       : state === 'paused'
         ? RESOURCE_TEXT.paused(p.upkeep)
-        : state === 'short' && need !== null
-          ? (bag?.[need] ?? 0) > 0
-            ? WORKS_CARD_TEXT.needMore(p.short?.[need] ?? 0, need, shortName)
-            : WORKS_CARD_TEXT.need(need, shortName)
-          : state === 'full'
-            ? RESOURCE_TEXT.full
-            : making;
+        : state === 'unpowered'
+          ? CLOCKWORK_TEXT.needsWire
+          : state === 'short' && need !== null
+            ? (bag?.[need] ?? 0) > 0
+              ? WORKS_CARD_TEXT.needMore(p.short?.[need] ?? 0, need, shortName)
+              : WORKS_CARD_TEXT.need(need, shortName)
+            : state === 'full'
+              ? RESOURCE_TEXT.full
+              : making;
   const next =
     state === 'short' && need !== null
       ? WORKS_CARD_TEXT.eats(p.eats?.[need] ?? 0, need)
@@ -227,9 +260,17 @@ export function worksCard(
         : RESOURCE_TEXT.stored(stored, max, icon),
     line,
     chip,
+    wind:
+      data.wind === true && tile.wind !== undefined && state !== 'napping' && state !== 'paused'
+        ? { text: windText(tile.wind), tone: 'wind' }
+        : null,
+    hint: state === 'unpowered' ? CLOCKWORK_TEXT.wireHint : null,
     next,
-    // A napping homestead owes nothing (#601 owner decision Q4).
-    upkeep: state === 'napping' ? RESOURCE_TEXT.upkeepFree : RESOURCE_TEXT.upkeep(p.upkeep),
+    // A napping homestead owes nothing (#601 owner decision Q4); Wave 1's machines owe nothing.
+    upkeep:
+      state === 'napping' || p.upkeep === 0
+        ? RESOURCE_TEXT.upkeepFree
+        : RESOURCE_TEXT.upkeep(p.upkeep),
     collect: Object.values(p.ready).some((n) => n > 0),
   };
 }
@@ -254,4 +295,22 @@ export function worksHere(
 /** What a canal, shelter or vane's card says: its own description. */
 export function worksDescription(buildingId: string): string {
   return DATA.get(buildingId)?.description ?? '';
+}
+
+/** What a Research Bench's tile card says (#874 C5b): idle, going with a countdown, or ready. */
+export interface BenchCard {
+  readonly state: 'idle' | 'going' | 'ready';
+  readonly line: string;
+}
+
+export function benchCard(b: Pick<MyBuilding, 'research'>, nowMs: number): BenchCard {
+  if (!b.research) return { state: 'idle', line: CLOCKWORK_TEXT.benchIdle };
+  const left = Date.parse(b.research.readyAt) - nowMs;
+  if (left <= 0) return { state: 'ready', line: CLOCKWORK_TEXT.benchReady };
+  return { state: 'going', line: CLOCKWORK_TEXT.benchGoing(formatWait(left)) };
+}
+
+/** A Clockwork building that isn't a works but waits for a wire (the Beacon): its badge, or null. */
+export function unpoweredLines(b: Pick<MyBuilding, 'unpowered'>): readonly string[] {
+  return b.unpowered === true ? [CLOCKWORK_TEXT.needsWire, CLOCKWORK_TEXT.wireHint] : [];
 }
