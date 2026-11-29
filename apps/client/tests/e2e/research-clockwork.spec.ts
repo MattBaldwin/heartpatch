@@ -113,3 +113,76 @@ test('builds a Windmill and a Research Bench on a Clockwork Isle and starts a no
   expect(research.body.going?.nodeId).toBe('sorting');
   await page.context().close();
 });
+
+/**
+ * The "Needs a wire" badge (#874 C5b). The real wire-a-Sorter flow needs the
+ * Sorting research (2 h) and there is no dev route for it yet, so the home
+ * reply is stood in: my real Windmill's entry reads as a Sorter, first
+ * unpowered, then powered. The badge must show, then clear.
+ */
+test('a machine the server calls unpowered shows the wire badge, and it clears once powered (#874)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const page = await newPlayer(browser, uniqueName('wire'));
+  const lobby = page.getByTestId('lobby');
+  await lobby.getByRole('button', { name: 'Make a patch' }).tap();
+  await lobby.getByTestId('lobby-patch-type-clockwork-isle').tap();
+  await lobby.getByLabel('Patch name').fill('Badge Cove');
+  await lobby.getByRole('button', { name: 'Make it!' }).tap();
+  await expect(lobby.getByTestId('lobby-clockwork-chip')).toHaveText('⚙️ Clockwork Isle');
+  const maps = await api<{ maps: { id: string; name: string }[] }>(page, 'GET', '/maps');
+  const mapId = maps.body.maps.find((m) => m.name === 'Badge Cove')!.id;
+  const at = (await api<{ q: number; r: number }>(page, 'POST', `/maps/${mapId}/dev/homestead`))
+    .body;
+  const other = (await api<{ q: number; r: number }>(page, 'POST', `/maps/${mapId}/dev/homestead`))
+    .body;
+  await api(page, 'POST', `/maps/${mapId}/dev/items`, {
+    items: { timber: 40, stone: 40, parts: 40 },
+  });
+  const built = await api(page, 'POST', `/maps/${mapId}/buildings`, {
+    buildingId: 'windmill',
+    q: at.q,
+    r: at.r,
+    spot: 1,
+  });
+  expect(built.status, JSON.stringify(built.body)).toBeLessThan(300);
+
+  // The home reply, with the Windmill's entry read as a Sorter.
+  let unpowered = true;
+  await page.route(`**/maps/${mapId}/home`, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as {
+      buildings: { buildingId: string; unpowered?: true; production?: Record<string, unknown> }[];
+    };
+    for (const b of body.buildings) {
+      if (b.buildingId !== 'windmill') continue;
+      b.buildingId = 'sorter';
+      if (unpowered) b.unpowered = true;
+      else delete b.unpowered;
+      if (b.production) {
+        b.production['resource'] = 'treats';
+        b.production['eats'] = { spark: 1, greens: 2 };
+        b.production['short'] = {};
+      }
+    }
+    await route.fulfill({ response: res, json: body });
+  });
+
+  await visitPatch(lobby);
+  await expect(lobby).toBeHidden();
+  await expect(page.locator('#game')).toHaveAttribute('data-ready', 'true');
+  await waitForLiveMap(page, mapId);
+  await selectTile(page, at);
+  const badge = page.getByTestId('tile-works-unpowered');
+  await expect(badge).toContainText('Needs a wire to a Windmill ⚡');
+  await expect(badge).toContainText("Lay wires from land that's joined up to home!");
+
+  // Powered now: the next read of home clears it.
+  unpowered = false;
+  await selectTile(page, other);
+  await selectTile(page, at);
+  await expect(page.getByTestId('tile-works-unpowered')).toHaveCount(0);
+  await expect(page.getByTestId('tile-works-note')).toContainText('Turns');
+  await page.context().close();
+});
