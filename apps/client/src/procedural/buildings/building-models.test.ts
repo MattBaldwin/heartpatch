@@ -417,10 +417,13 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
     for (const squat of ['sorter', 'rail-depot', 'research-bench', 'gift-wrapper']) {
       expect(height(squat), squat).toBeLessThan(1.05);
     }
-    expect(height('windmill')).toBeGreaterThan(1.4);
+    expect(height('windmill')).toBeGreaterThan(2.4);
     expect(height('windmill', 2)).toBeGreaterThan(height('windmill', 1));
-    expect(height('clockwork-beacon')).toBeGreaterThan(1.1);
-    expect(height('windmill')).toBeGreaterThan(height('sorter') * 1.2);
+    expect(height('clockwork-beacon')).toBeGreaterThan(2.4);
+    // The skyline (#874 C5c, mockup M3): windmills about 3x the Sorter, the Beacon a slim tall lattice.
+    expect(height('windmill')).toBeGreaterThan(height('sorter') * 2.6);
+    expect(height('windmill', 2)).toBeGreaterThan(height('sorter') * 3.3);
+    expect(height('clockwork-beacon')).toBeGreaterThan(height('sorter') * 2.7);
   });
 
   it('sits centred on its tile, inside the tile', () => {
@@ -492,5 +495,40 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
     const reach = footprintReach(l1);
     // Sails would stretch it well past the tower's own base.
     expect(reach).toBeLessThan(0.45);
+  });
+
+  it('lights the windows and lamps of a working machine only, in model space', () => {
+    const scene = new Scene(engine);
+    const working = (id: string) => buildBuildingModel(scene, id, 'plain', 1).lights;
+    for (const id of ['windmill', 'sorter', 'rail-depot', 'research-bench', 'gift-wrapper']) {
+      const working = buildBuildingModel(scene, id, 'plain', 1);
+      expect(working.lights.length, id).toBeGreaterThan(0);
+      const { body } = working;
+      body.refreshBoundingInfo();
+      const box = body.getBoundingInfo().boundingBox;
+      for (const l of working.lights) {
+        expect(l.w).toBeGreaterThan(0);
+        expect(l.y, id).toBeGreaterThan(0);
+        expect(l.y, id).toBeLessThan(box.maximum.y);
+        expect(Math.abs(l.x), id).toBeLessThan(0.8);
+      }
+      for (const look of ['out', 'unpowered'] as const) {
+        expect(buildBuildingModel(scene, id, look, 1).lights, `${id} ${look}`).toEqual([]);
+      }
+    }
+    // The Beacon's lantern is a light in the shared mesh, lit by day too, so it has no glow mesh of its own.
+    const beacon = buildBuildingModel(scene, 'clockwork-beacon', 'plain', 1);
+    expect(beacon.glow).toBeNull();
+    expect(beacon.lights.filter((l) => l.always)).toHaveLength(1);
+    expect(working('windmill').filter((l) => l.always)).toEqual([]);
+    expect(buildBuildingModel(scene, 'hearthfire', 'lit', 1).lights).toEqual([]);
+  });
+
+  it('keeps the lights where the model is: scaled with it and a level taller', () => {
+    const scene = new Scene(engine);
+    const one = buildBuildingModel(scene, 'windmill', 'plain', 1).lights;
+    const two = buildBuildingModel(scene, 'windmill', 'plain', 2).lights;
+    expect(two).toHaveLength(one.length);
+    expect(two[0]?.y ?? 0).toBeGreaterThan(one[0]?.y ?? 0);
   });
 });

@@ -57,6 +57,25 @@ export const WILD_HOMESTEAD = new Set(
 export interface BuildingModel {
   readonly body: Mesh;
   readonly glow: Mesh | null;
+  /**
+   * A working Clockwork Isle machine's windows and lamps (#874 C5c), in the
+   * model's own space: the map's one shared night-glow mesh draws a box on
+   * each after dark. Empty for resting and unpowered looks and for every
+   * other building.
+   */
+  readonly lights: readonly MachineLight[];
+}
+
+/** One window or lamp's box: its middle and its size, in model space. */
+export interface MachineLight {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+  readonly h: number;
+  readonly d: number;
+  /** Lit by day too (the Beacon's lantern), not only after dark. */
+  readonly always: boolean;
 }
 
 /**
@@ -163,6 +182,9 @@ function buildModel(
   const l = Math.max(1, level);
   const body: Mesh[] = [];
   const glow: Mesh[] = [];
+  // Working machines' window and lamp boxes (#874 C5c): measured, then thrown away.
+  const lights: Mesh[] = [];
+  const alwaysLit = new Set<number>();
   // A napping works (#621 W1-10) dims and grows a "z z" so it reads asleep
   // at phone size, not just by its dark lamp.
   const napping = look === 'out' && WORKS.has(buildingId);
@@ -312,6 +334,11 @@ function buildModel(
   const glassList = body;
   const glassColor = awake ? C.glass : C.windowOut;
   /** Calls `make` for `count` angles evenly around a circle. */
+  /** A lit window or lamp on a working machine: a box the night glow mesh will light. */
+  const lamp = (size: [number, number, number], at: [number, number, number], always = false) => {
+    if (on) part(lights, box(...size), C.cwWindowNight, at);
+    if (on && always) alwaysLit.add(lights.length - 1);
+  };
   const around = (count: number, make: (angle: number, i: number) => void) => {
     for (let i = 0; i < count; i++) make((i / count) * Math.PI * 2, i);
   };
@@ -1785,23 +1812,31 @@ function buildModel(
     }
 
     case 'windmill': {
-      // A brick plinth under a tapering painted-wood tower with a copper dome
-      // going green and a snowy cap. Its sails are NOT here: they are the map's
+      // A brick plinth under a tall tapering painted-wood tower (banded in
+      // brick red, or brass at level 2) with a gallery, a copper dome going
+      // green and a snowy cap. Its sails are NOT here: they are the map's
       // BladeField, one turning mesh for every windmill, hung on this brass
-      // hub (`WINDMILL_BLADES.hub`). L2: a teal tower with a brass band.
+      // hub (`WINDMILL_BLADES.hub`). L2: a teal tower with brass bands.
       const hub = WINDMILL_BLADES.hub;
+      const paint = l >= 2 ? C.cwTeal : C.cwCream;
+      const paintLo = l >= 2 ? C.cwTealLo : C.cwCreamLo;
+      const band = l >= 2 ? C.cwBrass : C.cwBrick;
+      /** The tower's radius at a height: 0.2 at its foot (0.17) to 0.11 at its top (1.57). */
+      const radius = (y: number) => 0.2 - (y - 0.17) * 0.0643;
       part(body, cylinder(0.17, 0.42, 0.46, 12), C.cwBrick, [0, 0.085, 0]);
-      part(body, cylinder(0.85, 0.24, 0.4, 12), l >= 2 ? C.cwTeal : C.cwCream, [0, 0.595, 0]);
-      part(body, cylinder(0.035, 0.34, 0.34, 12), l >= 2 ? C.cwTealLo : C.cwCreamLo, [0, 0.45, 0]);
-      if (l >= 2) part(body, cylinder(0.035, 0.29, 0.29, 12), C.cwBrass, [0, 0.8, 0]);
+      part(body, cylinder(1.4, 0.22, 0.4, 12), paint, [0, 0.87, 0]);
+      part(body, cylinder(0.035, 0.34, 0.34, 12), paintLo, [0, 0.45, 0]);
+      for (const y of [0.62, 1.02, 1.36]) {
+        part(body, cylinder(0.04, radius(y) * 2 + 0.03, radius(y) * 2 + 0.03, 12), band, [0, y, 0]);
+      }
       part(body, box(0.12, 0.2, 0.04), C.cwDoor, [0, 0.27, -0.2]);
       // Painted planks: dark lines down the tower, and a rivet row on the plinth.
       around(8, (a) => {
         part(
           body,
-          box(0.012, 0.6, 0.012),
-          l >= 2 ? C.cwTealLo : C.cwCreamLo,
-          [Math.sin(a) * 0.17, 0.62, -Math.cos(a) * 0.17 * 0.99],
+          box(0.012, 1.1, 0.012),
+          paintLo,
+          [Math.sin(a) * 0.15, 0.82, -Math.cos(a) * 0.15],
           [1, 1, 1],
           [0, a, 0],
         );
@@ -1816,10 +1851,24 @@ function buildModel(
           [0, a, 0],
         );
       });
-      part(body, sphere(0.12, 8), windowColor, [0, 0.62, -0.16], [1, 1, 0.4]);
-      part(body, sphere(0.3, 10), C.cwCopper, [0, 1.06, 0], [1, 0.6, 1]);
-      part(body, sphere(0.26, 8), C.cwVerdigris, [0, 1.13, 0], [1, 0.35, 1]);
-      part(body, sphere(0.14, 8), C.cwSnow, [0, 1.19, 0], [1, 0.45, 1]);
+      // Two windows up the tower, lit while it works; a brass gauge by the door.
+      for (const y of [0.74, 1.16]) {
+        part(body, box(0.1, 0.1, 0.04), windowColor, [0, y, -radius(y) + 0.01]);
+        lamp([0.1, 0.1, 0.03], [0, y, -radius(y) - 0.005]);
+      }
+      part(
+        body,
+        cylinder(0.03, 0.09, 0.09, 10),
+        C.cwBrass,
+        [0.13, 0.3, -0.19],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, cylinder(0.04, 0.27, 0.27, 12), C.cwBrass, [0, 1.575, 0]);
+      part(body, sphere(0.3, 8), C.cwCopper, [0, 1.62, 0], [1, 0.6, 1]);
+      part(body, sphere(0.26, 8), C.cwVerdigris, [0, 1.69, 0], [1, 0.35, 1]);
+      part(body, sphere(0.14, 8), C.cwSnow, [0, 1.75, 0], [1, 0.45, 1]);
+      if (on) part(body, sphere(0.09, 8), C.puff, [0.1, 1.88, 0.04]);
       part(
         body,
         cylinder(0.1, 0.05, 0.05, 8),
@@ -1828,7 +1877,7 @@ function buildModel(
         [1, 1, 1],
         [Math.PI / 2, 0, 0],
       );
-      part(body, sphere(0.1, 10), C.cwBrass, [0, hub.y, hub.z]);
+      part(body, sphere(0.1, 8), C.cwBrass, [0, hub.y, hub.z]);
       break;
     }
     case 'sorter': {
@@ -1838,12 +1887,22 @@ function buildModel(
       part(body, box(0.5, 0.32, 0.4), C.cwBrick, [0, 0.16, 0]);
       part(body, box(0.55, 0.05, 0.45), C.cwSlate, [0, 0.345, 0]);
       part(body, box(0.5, 0.03, 0.4), C.cwSnow, [0, 0.38, 0]);
+      // Brick courses, a riveted roof edge and a drainpipe down the side wall.
+      for (const y of [0.08, 0.16, 0.24])
+        part(body, box(0.505, 0.012, 0.405), C.cwBrickLo, [0, y, 0]);
+      for (let i = 0; i < 6; i++) {
+        part(body, box(0.024, 0.024, 0.024), C.cwBrass, [-0.2 + i * 0.08, 0.32, -0.205]);
+      }
+      part(body, box(0.03, 0.3, 0.03), C.cwIron, [0.27, 0.17, 0.12]);
       part(body, cylinder(0.2, 0.2, 0.06, 10), C.cwBrass, [0.03, 0.5, 0.02]);
       part(body, sphere(0.1, 8), goodie(C.cwGoodieGreen), [0.03, 0.6, 0.02]);
       part(body, cylinder(0.22, 0.07, 0.07, 8), C.cwIronDark, [-0.19, 0.48, 0.1]);
       part(body, cylinder(0.03, 0.09, 0.09, 8), C.cwBrass, [-0.19, 0.44, 0.1]);
       part(body, sphere(0.09, 8), C.cwSnow, [-0.19, 0.6, 0.1], [1, 0.5, 1]);
-      if (on) part(body, sphere(0.11, 8), C.puff, [-0.19, 0.7, 0.1]);
+      if (on) {
+        part(body, sphere(0.11, 8), C.puff, [-0.19, 0.7, 0.1]);
+        part(body, sphere(0.07, 6), C.puff, [-0.14, 0.76, 0.1]);
+      }
       part(
         body,
         cylinder(0.03, 0.12, 0.12, 12),
@@ -1870,6 +1929,7 @@ function buildModel(
       );
       part(body, box(0.1, 0.18, 0.03), C.cwDoorBlue, [-0.08, 0.09, -0.205]);
       part(body, box(0.09, 0.09, 0.03), windowColor, [0.1, 0.13, -0.205]);
+      lamp([0.09, 0.09, 0.03], [0.1, 0.13, -0.205]);
       part(body, box(0.22, 0.03, 0.1), C.cwIronDark, [0.36, 0.12, 0]);
       part(body, box(0.07, 0.07, 0.07), goodie(C.cwGoodieRed), [0.32, 0.17, 0]);
       part(body, box(0.07, 0.07, 0.07), goodie(C.cwGoodieGreen), [0.41, 0.17, 0]);
@@ -1904,6 +1964,12 @@ function buildModel(
       );
       turnSince(from, Math.PI / 2);
       part(body, box(0.54, 0.28, 0.4), C.cwTeal, [0, 0.14, 0]);
+      // Painted boards and a brass rivet row under the gable.
+      for (const y of [0.05, 0.1, 0.15, 0.2])
+        part(body, box(0.545, 0.008, 0.405), C.cwTealLo, [0, y, 0]);
+      for (let i = 0; i < 6; i++) {
+        part(body, box(0.02, 0.02, 0.02), C.cwBrass, [-0.22 + i * 0.088, 0.275, -0.205]);
+      }
       part(body, box(0.05, 0.04, 0.5), C.cwSnow, [0, 0.505, 0]);
       part(
         body,
@@ -1923,8 +1989,12 @@ function buildModel(
       );
       part(body, box(0.08, 0.2, 0.08), C.cwBrick, [0.19, 0.4, 0.1]);
       part(body, box(0.1, 0.03, 0.1), C.cwSnow, [0.19, 0.51, 0.1]);
-      if (on) part(body, sphere(0.1, 8), C.puff, [0.19, 0.6, 0.1]);
+      if (on) {
+        part(body, sphere(0.1, 8), C.puff, [0.19, 0.6, 0.1]);
+        part(body, sphere(0.07, 8), C.puff, [0.24, 0.71, 0.1]);
+      }
       part(body, box(0.1, 0.12, 0.03), windowColor, [-0.14, 0.14, -0.205]);
+      lamp([0.1, 0.12, 0.03], [-0.14, 0.14, -0.205]);
       part(body, box(0.12, 0.18, 0.03), C.cwDoor, [0.1, 0.09, -0.205]);
       for (const x of [0.3, 0.4, 0.5]) part(body, box(0.04, 0.015, 0.18), C.cwDoor, [x, 0.01, 0]);
       for (const z of [-0.06, 0.06]) part(body, box(0.4, 0.02, 0.015), C.cwBrass, [0.4, 0.025, z]);
@@ -1966,6 +2036,13 @@ function buildModel(
       );
       turnSince(from, Math.PI / 2);
       part(body, box(0.48, 0.24, 0.4), C.cwCream, [0, 0.12, 0]);
+      // Painted clapboards, a snowy ridge and a rivet row on the eaves.
+      for (const y of [0.05, 0.1, 0.15, 0.2])
+        part(body, box(0.485, 0.008, 0.405), C.cwCreamLo, [0, y, 0]);
+      part(body, box(0.04, 0.03, 0.46), C.cwSnow, [0, 0.405, 0]);
+      for (let i = 0; i < 5; i++) {
+        part(body, box(0.02, 0.02, 0.02), C.cwBrass, [-0.18 + i * 0.09, 0.235, -0.205]);
+      }
       part(body, box(0.12, 0.05, 0.1), dead ? C.cwDead : C.glass, [0.04, 0.4, 0.05]);
       part(
         body,
@@ -1976,6 +2053,7 @@ function buildModel(
         [Math.PI / 2, 0, 0],
       );
       part(body, box(0.1, 0.1, 0.03), windowColor, [-0.12, 0.14, -0.205]);
+      lamp([0.1, 0.1, 0.03], [-0.12, 0.14, -0.205]);
       part(body, box(0.14, 0.03, 0.04), C.cwDoor, [-0.12, 0.08, -0.22]);
       [C.petal, C.flame, C.petalAlt].forEach((c, i) => {
         part(body, sphere(0.035, 6), c, [-0.17 + i * 0.05, 0.11, -0.22]);
@@ -1995,34 +2073,37 @@ function buildModel(
       part(body, box(0.008, 0.008, 0.07), C.cwBlueprint, [0.31, 0.168, -0.1]);
       part(body, cylinder(0.3, 0.02, 0.02, 6), C.cwIron, [-0.3, 0.15, -0.12]);
       part(body, sphere(0.06, 8), lampColor, [-0.3, 0.32, -0.12]);
+      lamp([0.07, 0.07, 0.07], [-0.3, 0.32, -0.12]);
       part(body, cylinder(0.34, 0.045, 0.045, 8), C.cwIronDark, [0.17, 0.4, 0.1]);
       part(body, sphere(0.07, 8), C.cwSnow, [0.17, 0.57, 0.1], [1, 0.5, 1]);
-      if (on) part(body, sphere(0.09, 8), C.puff, [0.17, 0.66, 0.1]);
+      if (on) {
+        part(body, sphere(0.09, 8), C.puff, [0.17, 0.66, 0.1]);
+        part(body, sphere(0.065, 8), C.puff, [0.22, 0.76, 0.1]);
+      }
       break;
     }
     case 'clockwork-beacon': {
-      // A slim iron lattice tower on a riveted base: a brass belt, a copper
-      // gear, a lantern box that glows when it has power, a green copper cone
-      // roof with snow. Out: dark glass. No power: grey glass.
-      const lean = Math.atan(0.125 / 0.76);
+      // A slim, tall iron lattice tower on a riveted base: brass belts, a
+      // copper gear, a lantern box that glows when it has power, a green
+      // copper cone roof with snow. Out: dark glass. No power: grey glass.
+      const legAt = 1.05; // the legs' middle
+      const lean = Math.atan(0.075); // they close in as they climb
+      const spread = (y: number) => 0.095 + (legAt - y) * 0.075;
       part(body, cylinder(0.14, 0.3, 0.42, 8), C.cwIronDark, [0, 0.07, 0]);
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           part(
             body,
-            cylinder(0.8, 0.02, 0.02, 5),
+            cylinder(1.95, 0.02, 0.022, 5),
             C.cwIron,
-            [sx * 0.0875, 0.5, sz * 0.0875],
+            [sx * spread(legAt), legAt, sz * spread(legAt)],
             [1, 1, 1],
             [-sz * lean, 0, sx * lean],
           );
         }
       }
-      for (const [y, w] of [
-        [0.25, 0.2],
-        [0.45, 0.16],
-        [0.66, 0.11],
-      ] as const) {
+      for (const y of [0.34, 0.72, 1.1, 1.48, 1.84]) {
+        const w = spread(y) * 2;
         for (const a of [0, 1]) {
           for (const side of [-1, 1]) {
             part(body, box(a === 0 ? w : 0.02, 0.02, a === 0 ? 0.02 : w), C.cwIron, [
@@ -2033,21 +2114,39 @@ function buildModel(
           }
         }
       }
-      part(body, cylinder(0.05, 0.27, 0.27, 10), C.cwBrass, [0, 0.48, 0]);
+      // Cross-braces on the front face, so it reads as a lattice, not a ladder.
+      for (const [y0, y1] of [
+        [0.34, 0.72],
+        [0.72, 1.1],
+        [1.1, 1.48],
+      ] as const) {
+        const [w0, w1] = [spread(y0) * 2, spread(y1) * 2];
+        const len = Math.hypot((w0 + w1) / 2, y1 - y0);
+        part(
+          body,
+          box(0.014, len, 0.014),
+          C.cwIron,
+          [0, (y0 + y1) / 2, -(spread((y0 + y1) / 2) + 0.004)],
+          [1, 1, 1],
+          [0, 0, (y0 === 0.72 ? 1 : -1) * Math.atan((w0 + w1) / 2 / (y1 - y0))],
+        );
+      }
+      part(body, cylinder(0.05, 0.27, 0.27, 10), C.cwBrass, [0, 0.52, 0]);
+      part(body, cylinder(0.04, 0.17, 0.17, 10), C.cwBrass, [0, 1.28, 0]);
       part(
         body,
-        CreateTorus(`${name}-gear`, { diameter: 0.12, thickness: 0.035, tessellation: 10 }, scene),
+        CreateTorus(`${name}-gear`, { diameter: 0.13, thickness: 0.035, tessellation: 10 }, scene),
         C.cwCopper,
-        [0, 0.3, -0.13],
+        [0, 0.36, -0.15],
         [1, 1, 1],
         [Math.PI / 2, 0, 0],
       );
-      part(body, cylinder(0.03, 0.14, 0.14, 10), C.cwBrass, [0, 0.88, 0]);
-      const glass = on ? C.cwBeaconGlass : dead ? C.cwDead : C.windowOut;
-      part(on ? glow : body, box(0.2, 0.18, 0.2), glass, [0, 0.99, 0]);
-      if (on) part(glow, sphere(0.1, 8), C.joyCore, [0, 0.99, 0]);
-      part(body, cylinder(0.26, 0, 0.3, 10), C.cwVerdigris, [0, 1.21, 0]);
-      part(body, sphere(0.12, 8), C.cwSnow, [0, 1.3, 0], [1, 0.5, 1]);
+      part(body, cylinder(0.03, 0.14, 0.14, 10), C.cwBrass, [0, 1.96, 0]);
+      // Its lantern is the shared machine-light mesh (lit day and night) while it has power.
+      if (on) lamp([0.22, 0.2, 0.22], [0, 2.07, 0], true);
+      else part(body, box(0.22, 0.2, 0.22), dead ? C.cwDead : C.windowOut, [0, 2.07, 0]);
+      part(body, cylinder(0.28, 0, 0.32, 10), C.cwVerdigris, [0, 2.31, 0]);
+      part(body, sphere(0.12, 8), C.cwSnow, [0, 2.42, 0], [1, 0.5, 1]);
       break;
     }
     case 'gift-wrapper': {
@@ -2084,6 +2183,7 @@ function buildModel(
       part(body, cylinder(0.3, 0.02, 0.02, 6), C.cwIron, [0.25, 0.4, 0.14]);
       part(body, sphere(0.1, 8), C.cwSnow, [0.25, 0.57, 0.14], [1, 0.5, 1]);
       part(body, sphere(0.05, 8), lampColor, [0.25, 0.52, 0.14]);
+      lamp([0.06, 0.06, 0.06], [0.25, 0.52, 0.14]);
       break;
     }
     default:
@@ -2100,6 +2200,7 @@ function buildModel(
   const machine = MACHINE_SCALE[buildingId];
   if (machine !== undefined) {
     const all = [...body, ...glow];
+    const moved = [...all, ...lights];
     if (MACHINE_CENTRED.has(buildingId)) {
       let [lo, hi, near, far] = [Infinity, -Infinity, Infinity, -Infinity];
       for (const mesh of all) {
@@ -2110,13 +2211,13 @@ function buildModel(
         near = Math.min(near, box.minimumWorld.z);
         far = Math.max(far, box.maximumWorld.z);
       }
-      for (const mesh of all) {
+      for (const mesh of moved) {
         mesh.position.x -= (lo + hi) / 2;
         mesh.position.z -= (near + far) / 2;
       }
     }
     const by = new Vector3(machine, machine, machine);
-    for (const mesh of all) {
+    for (const mesh of moved) {
       mesh.position.multiplyInPlace(by);
       mesh.scaling.multiplyInPlace(by);
     }
@@ -2124,7 +2225,7 @@ function buildModel(
   // Fitted to its tile (`TILE_FOOTPRINT`): shrunk as a whole, or widened only.
   if (fit !== 1) {
     const by = new Vector3(fit, Math.min(fit, 1), fit);
-    for (const mesh of [...body, ...glow]) {
+    for (const mesh of [...body, ...glow, ...lights]) {
       mesh.position.multiplyInPlace(by);
       mesh.scaling.multiplyInPlace(by);
     }
@@ -2172,7 +2273,7 @@ function buildModel(
   // Each level stands a little bigger (not a fence: `buildFence` sizes its own levels).
   const { across, up } = FENCES.has(buildingId) ? { across: 1, up: 1 } : levelScale(l);
   if (across !== 1 || up !== 1) {
-    for (const mesh of [...body, ...glow]) {
+    for (const mesh of [...body, ...glow, ...lights]) {
       mesh.position.multiplyInPlace(new Vector3(across, up, across));
       mesh.scaling.multiplyInPlace(new Vector3(across, up, across));
     }
@@ -2187,7 +2288,23 @@ function buildModel(
     mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
   };
+  // The lights' boxes, where the transforms above left them (they only mark places).
+  const marks = lights.map((mesh, i): MachineLight => {
+    mesh.computeWorldMatrix(true);
+    const box = mesh.getBoundingInfo().boundingBox;
+    const [lo, hi] = [box.minimumWorld, box.maximumWorld];
+    return {
+      x: (lo.x + hi.x) / 2,
+      y: (lo.y + hi.y) / 2,
+      z: (lo.z + hi.z) / 2,
+      w: hi.x - lo.x,
+      h: hi.y - lo.y,
+      d: hi.z - lo.z,
+      always: alwaysLit.has(i),
+    };
+  });
+  for (const mesh of lights) mesh.dispose();
   const merged = merge(body, '');
   if (!merged) throw new Error(`${name} has no body`);
-  return { body: merged, glow: merge(glow, '-glow') };
+  return { body: merged, glow: merge(glow, '-glow'), lights: marks };
 }

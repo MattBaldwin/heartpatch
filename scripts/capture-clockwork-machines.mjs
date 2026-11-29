@@ -18,28 +18,31 @@ const out = process.env.OUT ?? 'captures';
 const executablePath = process.env.PW_CHROMIUM_EXECUTABLE ?? '/opt/pw-browsers/chromium';
 mkdirSync(out, { recursive: true });
 
+// `dist` is how far the camera stands for the machines shots: the phone is narrow, so it pulls back
+// further to keep both windmills and the Beacon in view.
 const devices = [
-  ['iphone15', { width: 393, height: 852 }, 3],
-  ['ipadpro11', { width: 834, height: 1194 }, 2],
+  ['iphone15', { width: 393, height: 852 }, 3, 17],
+  ['ipadpro11', { width: 834, height: 1194 }, 2, 12],
 ];
 // A wide view, a close-up on the first Keeper's land, and the same at night.
-const close = 'patch=clockwork&built=1&tier=high&dist=8&focus=-9,-1';
+// The Beacon stands at -7,-1 and is the tallest piece, so the view is centred between the two windmills (-10,-2) and the Beacon (-7,-1) and pulled back.
+const close = (dist) => `patch=clockwork&built=1&tier=high&dist=${dist}&focus=-9,-1`;
 const shots = [
   ['isle', 'patch=clockwork&lines=1&wind=1&built=1&machines=1&tier=high'],
   ['isle-night', 'patch=clockwork&lines=1&wind=1&built=1&machines=1&tier=high&night=1'],
   // Two windmills, both Sorters (working, and without power), a Depot, a Bench, a Beacon, a Wrapper.
-  ['machines', `${close}&machines=1`],
-  ['machines-night', `${close}&machines=1&night=1`],
+  ['machines', (d) => `${close(d)}&machines=1`],
+  ['machines-night', (d) => `${close(d)}&machines=1&night=1`],
   // The same view with no machines: the baseline for the red tile rims (not ours).
-  ['baseline-no-machines', close],
+  ['baseline-no-machines', (d) => close(d)],
 ];
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
-for (const [name, viewport, deviceScaleFactor] of devices) {
+for (const [name, viewport, deviceScaleFactor, dist] of devices) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, hasTouch: true });
   const page = await context.newPage();
   for (const [shot, query] of shots) {
-    await page.goto(`${base}/island.html?${query}`);
+    await page.goto(`${base}/island.html?${typeof query === 'function' ? query(dist) : query}`);
     await page.waitForFunction('window.__islandMap?.ready() === true', null, {
       timeout: 90_000,
     });
