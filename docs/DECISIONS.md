@@ -2867,3 +2867,25 @@ Supervisor 62 (`session_01RAEPnDDCzKv7XHvzdiEAyJ`) was started by supervisor 61 
 - **#931, the remove lock shape:** one id-ordered `remove` lock, as reviewer round 3 checked. It's confirmed for C3 and C2b.
 - **Flakes that aren't the PR's (#928, #929, #932):** nobody can re-run jobs. A fresh run comes from update_pull_request_branch after a main merge, or from the lane's next real push. A failure that reproduces on the fresh head is treated as real.
 - **`communities/restore.test.ts` seed flake:** it isn't C2b's. A `Fix:` lane makes `tests/road-join.ts` deterministic.
+
+## Supervisor 63 (2026-11-28/29)
+
+Supervisor 63 (`session_01RAEPnFdxK6Sc8nUrK3BMz8`) was started by supervisor 62 at 09:17 UTC on Nov 28. The weekly usage limit paused all sessions from 09:37 UTC until the 00:00 UTC reset. Merged: #934 and #928 (C1). Supervisor 62 is archived. Started lane Fix-main-e2e (`session_01RAEPnDoZhpQ4A2KK8KgpTV`).
+
+**Owner answers (G5, 2026-11-29)**
+- **Wave 1 pace:** accept the pace and slow Parts gathering: `parts.gather.seconds` 1800 → 3600 (**TUNE**).
+- **Upkeep:** Wave 1 is upkeep-free. Upkeep arrives in Wave 2.
+
+**Coordinator rulings**
+- **Commits after an APPROVE:** any non-merge code commit after the last APPROVE needs a fresh reviewer delta review before merge (#932: 19077af changed `power-refresh.ts` after round 2).
+- **Render captures:** Chromium-only captures are accepted, because the WebKit download is blocked in cloud containers. Chromium shows safe-area insets of 0, so each client PR's "How to test on iPhone" carries the notch and home-bar check.
+- **C4, far view:** the island fit, the sky band and the cyan rim are the shared map camera and island look (identical on Wild Isle, verified). C4 keeps them unchanged, and a map-lane follow-up fixes them for every isle.
+- **#929, night haze:** it's main's night grade, not the PR's (measured against a no-tree baseline). It's a follow-up.
+
+## Supervisor 64 (2026-11-29)
+
+**Coordinator rulings**
+- **#925 review limit:** past 4 rounds, the coordinator allowed exactly one more round (round 5) through a fresh lane, 6b-4. Round 5 failed. **Owner (2026-11-29): one round 6, fix only; if it fails, park #925 until after Wave 1.**
+- **The 4-round limit counts consecutive rounds without APPROVE**, not total rounds. C4 (#939) ran 8 rounds with APPROVEs in between, so it never hit the limit.
+- **short-screens:207 is intermittent, not date-locked:** #929's iphone-webkit 6 passed on Nov 29 on the same base as the red runs.
+- **Lineage reset:** supervisor 64 was depth 7. The owner starts supervisor 65 from a fresh session (§8 step 5).

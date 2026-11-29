@@ -113,12 +113,9 @@ export const CLOCKWORK_CONFIG: ClockworkConfig = {
     },
   ],
   // Owner ruling 2026-11-28 (supervisor 58): tier 1 grants 8, up from 6.
-  // TUNE: how C3 splits the extra two is C3's call; one more each on the
-  // two one-Blueprint nodes is the guess modelled here.
-  grantsOverride: {
-    'tidy-rails': { blueprints: 2 },
-    wrapping: { blueprints: 2 },
-  },
+  // Lane C3 put it in `RESEARCH_TREE` (Sorting 3, Bright Bulbs 2, Tidy Rails 2,
+  // Wrapping 1), so there is nothing left to override.
+  grantsOverride: {},
   tier1Blueprints: 8,
   upkeepShare: PATCH_ECONOMY_CONFIG.upkeepShare,
   casualWindmillByDay: 3, // TUNE: plan §3 row C6
