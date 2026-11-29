@@ -1399,7 +1399,7 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
               return { ...f, x: f.x + (dx / len) * d, z: f.z + (dz / len) * d };
             });
             let settled = Number.NaN;
-            for (let now = 0; now <= 6000; now += step) {
+            for (let now = 0; now <= 14000; now += step) {
               const row = now >= 4000 ? knocked : now >= 1500 ? hop : team;
               flat.shot(now, band.aspect, band.safe, fight.fit, face, row);
               director.shot(now, band.aspect, band.safe, fight.fit, face, row);
@@ -1418,8 +1418,45 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
                 band.safe.bottom - Math.min(boss.riseRoom, 0.01) + 1e-3,
               );
             expect(director.rise).toBeGreaterThanOrEqual(0);
-            // And it settles (a camera still moving draws every frame).
-            expect(director.moving(6000), `${t.name}, ${band.name}`).toBe(false);
+            // And it settles once its hold (`riseHoldMs`) lets it down (a camera still moving draws every frame).
+            expect(director.moving(14000), `${t.name}, ${band.name}`).toBe(false);
+          }
+        }
+      }
+    });
+
+    it('holds its rise through an idle hop and settles (a camera that follows each hop draws every frame)', () => {
+      // Standing ready (`readyPose`): a Joy hop every 1.3 s and the toes' bob, the whole friend lifting.
+      const lift = (now: number) =>
+        0.14 * Math.max(0, Math.sin((now / 1300) * 2 * Math.PI)) + 0.02 * Math.sin(now / 120);
+      for (const step of [1000 / 60, 1000 / 8]) {
+        for (const band of BANDS) {
+          for (const t of FIGHTS) {
+            const face = { ...bossFace(lowest, t.bossHeight), w: 0.8 };
+            const base = withTops(t.friends);
+            const director = new CameraDirector(homes, false, boss);
+            const rises: number[] = [];
+            let moving = 0;
+            let frames = 0;
+            for (let now = 0; now <= 8000; now += step) {
+              const up = lift(now);
+              const team = base.map((f) => ({
+                ...f,
+                low: f.low + up,
+                high: f.high + up,
+                top: f.top! + up,
+              }));
+              director.shot(now, band.aspect, band.safe, fight.fit, face, team);
+              if (now >= 4000) {
+                rises.push(director.rise);
+                frames++;
+                if (director.moving(now)) moving++;
+              }
+            }
+            const at = `${t.name}, ${band.name}, ${step.toFixed(0)} ms`;
+            // Still, but for a moment as the rise's estimate firms up.
+            expect(moving, at).toBeLessThan(frames * 0.05);
+            expect(Math.max(...rises) - Math.min(...rises), at).toBeLessThan(0.01);
           }
         }
       }

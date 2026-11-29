@@ -24,9 +24,10 @@ export function cameraFor(boss: boolean): Readonly<BattleCameraConfig> {
 const BOSS_FIGHT_CAMERA: Readonly<BattleCameraConfig> = (() => {
   const { boss, ...base } = BATTLE_CAMERA;
   const { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift } = boss;
-  const { mouthClear, mouthWidth, riseMax, riseRoom, sideKeep } = boss;
+  const { mouthClear, mouthWidth, riseMax, riseRoom, riseHoldMs, sideKeep } = boss;
   const framing = { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift };
-  return { ...base, ...framing, mouthClear, mouthWidth, riseMax, riseRoom, sideKeep };
+  const rising = { mouthClear, mouthWidth, riseMax, riseRoom, riseHoldMs };
+  return { ...base, ...framing, ...rising, sideKeep };
 })();
 
 export interface Point3 {
@@ -323,6 +324,8 @@ export class CameraDirector {
   /** How far the camera has risen to keep the near friends under the boss's mouth (#190 PR 6b), eased. */
   #rise = 0;
   #riseWant = 0;
+  /** The highest rise asked for since `at` and in the `riseHoldMs` before it (a sliding peak). */
+  #riseAsk = { at: 0, peak: 0, last: 0 };
   /** The band the face and the team's eyes may use this shot, reused (#868). */
   readonly #band = { top: 0, bottom: 1 };
   /**
@@ -545,8 +548,23 @@ export class CameraDirector {
     const away = seen && (face.facing ?? 1) < this.#config.faceFacingMin;
     // The near friends' heads stay under the boss's mouth (#190 PR 6b, 5b): the camera rises,
     // which lowers a near head more than the far mouth. Turned away, it holds; no boss, it settles.
-    if (!face) this.#riseWant = 0;
-    else if (seen && !away) this.#riseWant = clearRise(shot, face, team, this.#rise, this.#config);
+    // It follows its highest ask over the last `riseHoldMs` or two (a hop, a nod, a breath come
+    // back), so standing ready it settles at the hop's peak instead of following each hop.
+    const asked = this.#riseAsk;
+    if (!face) {
+      this.#riseWant = 0;
+      asked.peak = asked.last = 0;
+    } else if (seen && !away) {
+      const ask = clearRise(shot, face, team, this.#rise, this.#config);
+      const hold = this.#config.riseHoldMs;
+      if (!(now - asked.at < hold)) {
+        asked.last = now - asked.at < 2 * hold ? asked.peak : 0;
+        asked.peak = 0;
+        asked.at = now;
+      }
+      asked.peak = Math.max(asked.peak, ask);
+      this.#riseWant = Math.max(asked.last, asked.peak);
+    }
     const rose = this.#rise;
     // Quick to rise (a friend hops up or the boss closes in), gentle back down, like the slide.
     this.#rise +=

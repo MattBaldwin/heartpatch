@@ -170,6 +170,7 @@ export interface BattleCameraConfig {
   mouthWidth: number;
   riseMax: number;
   riseRoom: number;
+  riseHoldMs: number;
   sideKeep: number;
   narrowSheetFrom: number;
   feetRoom: number;
@@ -238,6 +239,12 @@ const BOSS_PROFILE = {
    * sinks the feet into this room, not under the card, while the slide brings them back.
    */
   riseRoom: 0.02, // TUNE: main's no-rise framing keeps about 0.03
+  /**
+   * The camera's rise follows the highest it was asked for over the last one to two of these (ms,
+   * #190 PR 6b): longer than any idle's cycle (a Joy hop's 1.3 s, a Sleepy nod's 2.6 s), so standing
+   * ready the rise stays at the hop's peak and the camera settles instead of following every hop.
+   */
+  riseHoldMs: 3000, // TUNE
   /**
    * A push-in may close to this share of the distance that just fits the row's width (#190 PR 6b):
    * the fit already leaves a margin, so a small push never crops an end friend (an 18% windup push did).
@@ -325,6 +332,7 @@ export const BATTLE_CAMERA: BattleCamera = {
   mouthWidth: 0.55, // inert here (riseMax 0): only the boss profile's is read
   riseMax: 0,
   riseRoom: 0.02, // inert here (riseMax 0)
+  riseHoldMs: 3000, // inert here (riseMax 0)
   /** Off: a push-in closes as far as it asks (only the boss fight keeps the row's width). */
   sideKeep: 0,
   /** From this window width (CSS px) the sheet is a centred card (battle.css), so the screen's bottom shows. */
