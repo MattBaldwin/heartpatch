@@ -93,6 +93,49 @@ export const GUIDE_TEXT = {
   } satisfies Record<GuideGroup, string>,
 } as const;
 
+/**
+ * The Clockwork Isle machines' own "why build it" lines (#874 C5a). The shared
+ * facts have no wording for a Research Bench or a Depot, and read a Beacon as
+ * Twinkle Lights and a Gift Wrapper as "0 Presents an hour", so these say it
+ * right. Short, cozy and kid-readable (style guide); every number is the data's.
+ */
+const CLOCKWORK_WHY: Readonly<Record<string, readonly string[]>> = {
+  windmill: [
+    'Spins in the wind and makes Spark Jars',
+    'The blowier the tile, the faster it spins',
+    'Wire it to your machines to power them',
+  ],
+  sorter: [
+    'Sorts Greens into yummy Treats, all by itself',
+    'Eats 1 Spark Jar and 2 Greens each time',
+    'Needs a wire to a Windmill ⚡',
+  ],
+  'research-bench': [
+    'Tinker with Parts and Spark Jars to dream up new builds',
+    'One bright idea at a time',
+  ],
+  'rail-depot': [
+    'Little carts roll what your squishies gather all the way home',
+    'Join your gatherers to it with a rail',
+  ],
+  'clockwork-beacon': [
+    'The Hollow Man keeps his distance from its light',
+    'Keeps squishies safe 2 tiles around it',
+    'Needs a wire to a Windmill ⚡',
+  ],
+  'gift-wrapper': [
+    'Wraps Treats and Parts into a present',
+    'Eats 1 Spark Jar, 2 Parts and 2 Treats each time',
+    'Needs a wire to a Windmill ⚡',
+  ],
+};
+
+/** The guide's "why build it" lines for one entry: a machine's own words, else the facts'. */
+export function guideLines(entry: Pick<BuildingGuideEntry, 'id' | 'value'>): string[] {
+  const own = CLOCKWORK_WHY[entry.id];
+  return own ? [...own] : valueLines(entry.value);
+}
+
 /** Why build one, as short lines (fences say "energy", style guide §9). */
 export function valueLines(value: readonly GuideValue[]): string[] {
   return value.flatMap((v): string[] => {

@@ -14,6 +14,7 @@ import {
   testClockworkIsle,
   testPatch,
   testWildIsle,
+  withClockworkMachines,
   withHomeBuildings,
   withPatchTree,
   withTwinkleLights,
@@ -55,7 +56,9 @@ setPerfReports(false);
  * `?patch=clockwork` is a Clockwork Isle (#874, `testClockworkIsle`): the
  * frost tint is on; `&lines=1` lays sample wires (half lit) and rails on
  * every Keeper's land (with `&built=1`, roads loop round the buildings),
- * `&wind=1` shows the wind layer.
+ * `&wind=1` shows the wind layer, `&machines=1` puts every machine and look
+ * (Windmills L1/L2 with their sails, Sorter working and unpowered, Depot, Bench,
+ * Beacon, Gift Wrapper) on the Keepers' land.
  * `&tree=N` plants the Patch Tree (#37 2d) at the post nearest the middle
  * with N ornaments (`&star=1` lights its star); `&focus=tree` centres it.
  * Nothing moves (the terrain clock never ticks), so a shot is the same every time.
@@ -93,7 +96,10 @@ const patchView: MapView =
   patch === 'cozy' ? testPatch() : patch === 'clockwork' ? testClockworkIsle() : testWildIsle();
 const showLines = patch === 'clockwork' && params.get('lines') === '1';
 const showWind = patch === 'clockwork' && params.get('wind') === '1';
-const bare = params.get('built') === '1' ? withHomeBuildings(patchView) : patchView;
+const built = params.get('built') === '1' ? withHomeBuildings(patchView) : patchView;
+// `&machines=1` (Clockwork Isle, #874 C5a): one of every machine and look on the Keepers' land.
+const bare =
+  patch === 'clockwork' && params.get('machines') === '1' ? withClockworkMachines(built) : built;
 const lightsAt = params.get('lightsAt') === 'land' ? 'land' : 'home';
 const lit: MapView =
   lightsPerKeeper > 0 ? withTwinkleLights(bare, lightsPerKeeper, lightsAt) : bare;

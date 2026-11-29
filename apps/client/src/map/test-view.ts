@@ -13,6 +13,7 @@ import {
   type CommunityView,
   type MapMember,
   type MapView,
+  type PublicBuilding,
   type PublicTile,
   placeScrapHeaps,
   SCRAP_HEAP_RESOURCE,
@@ -411,6 +412,54 @@ export function withHomeBuildings(view: MapView): MapView {
           }
         : t,
     ),
+  };
+}
+
+/**
+ * The Clockwork Isle machines (#874 C5a) on the Keepers' home tiles, round
+ * robin so every look shows up on a patch: Windmills L1 and L2, a Sorter
+ * working and without power, a Depot, a Bench, a lit Beacon and a Gift
+ * Wrapper. For tests and the dev island page only (rule 1: the game reads
+ * buildings from the server).
+ */
+export function withClockworkMachines(view: MapView): MapView {
+  const seeds = new Set(findHomeBases(view.tiles).map((h) => hexKey(h.seed)));
+  const kinds = new Map(GAME_DATA.buildings.map((b) => [b.id, b.kind]));
+  const looks: readonly { id: string; level?: number; unpowered?: true; lit?: boolean }[] = [
+    { id: 'windmill' },
+    { id: 'windmill', level: 2 },
+    { id: 'sorter' },
+    { id: 'sorter', unpowered: true },
+    { id: 'rail-depot' },
+    { id: 'research-bench' },
+    { id: 'clockwork-beacon', lit: true },
+    { id: 'gift-wrapper' },
+  ];
+  let n = 0;
+  const homes = view.tiles
+    .filter((t) => t.ownerUserId !== null && t.homeSlot !== null && !seeds.has(hexKey(t)))
+    .sort((a, b) => a.q - b.q || a.r - b.r);
+  const byKey = new Map<string, PublicBuilding>();
+  for (const t of homes) {
+    const look = looks[n % looks.length];
+    if (!look) continue;
+    byKey.set(hexKey(t), {
+      id: `0190a8c4-0000-7000-8000-c${String(++n).padStart(11, '0')}`,
+      buildingId: look.id,
+      kind: kinds.get(look.id) ?? 'works',
+      level: look.level ?? 1,
+      spot: 1,
+      lit: look.lit ?? null,
+      safeRadius: null,
+      ...(look.unpowered ? { unpowered: true as const } : {}),
+    });
+  }
+  return {
+    ...view,
+    tiles: view.tiles.map((t) => {
+      const b = byKey.get(hexKey(t));
+      return b ? { ...t, buildings: [...t.buildings, b] } : t;
+    }),
   };
 }
 

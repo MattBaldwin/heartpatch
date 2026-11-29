@@ -22,6 +22,7 @@ import {
   placeChips,
   shelfNote,
   tileLine,
+  guideLines,
   valueLines,
 } from './buildings-guide-model.js';
 
@@ -33,7 +34,7 @@ const ECONOMY = {
 const entry = (
   id: string,
   seasons: readonly string[] = ['halloween'],
-  patchType: 'cozy' | 'wild-isle' = 'wild-isle',
+  patchType: 'cozy' | 'wild-isle' | 'clockwork-isle' = 'wild-isle',
 ): BuildingGuideEntry => {
   const b = BUILDINGS.find((x) => x.id === id);
   const g = b && buildingGuide(b, { patchType, seasons, rules: HOME_BASE_RULES, economy: ECONOMY });
@@ -52,9 +53,56 @@ const card = (id: string, over: Partial<BuildCard> = {}): BuildCard => ({
   ...over,
 });
 
+describe('Clockwork Isle guide rows (#874 C5a)', () => {
+  const ONLY = BUILDINGS.filter(
+    (b) => b.patchTypes?.length === 1 && b.patchTypes[0] === 'clockwork-isle',
+  );
+
+  it('words every Clockwork-only building in its own lines, the Bench and Depot too', () => {
+    expect(ONLY.map((b) => b.id)).toEqual(
+      expect.arrayContaining([
+        'windmill',
+        'sorter',
+        'research-bench',
+        'rail-depot',
+        'clockwork-beacon',
+        'gift-wrapper',
+      ]),
+    );
+    for (const b of ONLY) {
+      const lines = guideLines(entry(b.id, ['christmas'], 'clockwork-isle'));
+      expect(lines.length, b.id).toBeGreaterThanOrEqual(2);
+      for (const line of lines) {
+        expect(line, b.id).not.toMatch(/undefined|NaN|\bHP\b|damage|Makes 0|twinkly bulbs/);
+      }
+    }
+  });
+
+  it('says the Clockwork Isle only, on your homestead, as chips', () => {
+    for (const b of ONLY) {
+      const chips = placeChips(entry(b.id, ['christmas'], 'clockwork-isle').place);
+      expect(chips, b.id).toContain('Clockwork Isle only');
+      expect(chips, b.id).toContain('Your homestead');
+    }
+  });
+
+  it('tells a kid which machines need a wire', () => {
+    for (const id of ['sorter', 'clockwork-beacon', 'gift-wrapper']) {
+      expect(guideLines(entry(id, ['christmas'], 'clockwork-isle')).join(' '), id).toContain(
+        'wire',
+      );
+    }
+    for (const id of ['windmill', 'research-bench', 'rail-depot']) {
+      expect(guideLines(entry(id, ['christmas'], 'clockwork-isle')).join(' '), id).not.toContain(
+        'Needs a wire',
+      );
+    }
+  });
+});
+
 describe('buildings guide words (#715)', () => {
   it('words every building of every kind with at least one why line and one where chip', () => {
-    for (const patchType of ['cozy', 'wild-isle'] as const) {
+    for (const patchType of ['cozy', 'wild-isle', 'clockwork-isle'] as const) {
       for (const b of BUILDINGS) {
         const g = buildingGuide(b, {
           patchType,
@@ -63,9 +111,9 @@ describe('buildings guide words (#715)', () => {
           economy: ECONOMY,
         });
         if (!g) continue;
-        expect(valueLines(g.value).length, b.id).toBeGreaterThan(0);
+        expect(guideLines(g).length, b.id).toBeGreaterThan(0);
         expect(placeChips(g.place).length, b.id).toBeGreaterThan(0);
-        for (const line of [...valueLines(g.value), ...placeChips(g.place)]) {
+        for (const line of [...guideLines(g), ...placeChips(g.place)]) {
           expect(line, b.id).not.toMatch(/undefined|NaN|\bHP\b|damage/);
         }
       }

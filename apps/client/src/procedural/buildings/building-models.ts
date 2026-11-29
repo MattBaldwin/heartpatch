@@ -12,7 +12,13 @@ import { GAME_DATA } from '@heartpatch/shared';
 import { buildFence } from '../../map/fence-props.js';
 import { fenceLength } from '../../map/fence-layout.js';
 import { HEX_SIZE } from '../../map/map-config.js';
-import { BUILDING_COLORS as C, LEVEL_SCALE, NAP_DIM, TILE_FOOTPRINT } from './building-config.js';
+import {
+  BUILDING_COLORS as C,
+  LEVEL_SCALE,
+  NAP_DIM,
+  TILE_FOOTPRINT,
+  WINDMILL_BLADES,
+} from './building-config.js';
 
 /** The Wild Isle works (#621): the buildings that show a nap cue while paused. */
 const WORKS = new Set(GAME_DATA.buildings.filter((b) => b.kind === 'works').map((b) => b.id));
@@ -54,8 +60,10 @@ export interface BuildingModel {
 /**
  * Which look a building shows: lit or out for fires; for a resource building
  * `plain` while it works and `out` while it naps (#601); one look for the rest.
+ * A Clockwork Isle machine cut off from power (#874) shows `unpowered`: grey
+ * glass, a dangling wire and a bolt.
  */
-export type BuildingLook = 'lit' | 'out' | 'plain';
+export type BuildingLook = 'lit' | 'out' | 'plain' | 'unpowered';
 
 /** The model key for a building, its look and its level (each level has its own model). */
 export function modelKey(buildingId: string, look: BuildingLook, level = 1): string {
@@ -288,10 +296,14 @@ function buildModel(
   const mark = () => ({ body: body.length, glow: glow.length });
   // A resource building's windows and lamps (#601): lit while it works,
   // dark while it naps (`out`).
-  const awake = look !== 'out';
+  const awake = look !== 'out' && look !== 'unpowered';
+  // Clockwork Isle machines (#874): at work, or cut off from power.
+  // Their windows are painted warm in the body, not a glow mesh: a machine costs one draw call, not two.
+  const on = awake;
+  const dead = look === 'unpowered';
   const windowList = awake ? glow : body;
-  const windowColor = awake ? C.window : C.windowOut;
-  const lampColor = awake ? C.lantern : C.windowOut;
+  const windowColor = awake ? C.window : dead ? C.cwDead : C.windowOut;
+  const lampColor = awake ? C.lantern : dead ? C.cwDead : C.windowOut;
   const emberColor = awake ? C.ember : C.ash;
   const iceLampColor = awake ? C.iceGlow : C.windowOut;
   // The Greenhouse's panes are part of its body (they're seen, not lights).
@@ -1769,6 +1781,288 @@ function buildModel(
       part(body, sphere(0.13, 10), C.lightsStar, [0, 1.1, 0], [1, 1, 0.6]);
       break;
     }
+
+    case 'windmill': {
+      // A brick plinth under a tapering painted-wood tower with a copper dome
+      // going green and a snowy cap. Its sails are NOT here: they are the map's
+      // BladeField, one turning mesh for every windmill, hung on this brass
+      // hub (`WINDMILL_BLADES.hub`). L2: a teal tower with a brass band.
+      const hub = WINDMILL_BLADES.hub;
+      part(body, cylinder(0.17, 0.42, 0.46, 12), C.cwBrick, [0, 0.085, 0]);
+      part(body, cylinder(0.6, 0.24, 0.4, 12), l >= 2 ? C.cwTeal : C.cwCream, [0, 0.47, 0]);
+      part(body, cylinder(0.035, 0.335, 0.335, 12), l >= 2 ? C.cwTealLo : C.cwCreamLo, [0, 0.4, 0]);
+      if (l >= 2) part(body, cylinder(0.035, 0.295, 0.295, 12), C.cwBrass, [0, 0.6, 0]);
+      part(body, box(0.1, 0.16, 0.04), C.cwDoor, [0, 0.25, -0.19]);
+      part(body, sphere(0.09, 8), windowColor, [0, 0.5, -0.15], [1, 1, 0.4]);
+      part(body, sphere(0.3, 10), C.cwCopper, [0, 0.8, 0], [1, 0.6, 1]);
+      part(body, sphere(0.26, 8), C.cwVerdigris, [0, 0.87, 0], [1, 0.35, 1]);
+      part(body, sphere(0.14, 8), C.cwSnow, [0, 0.93, 0], [1, 0.45, 1]);
+      part(
+        body,
+        cylinder(0.1, 0.05, 0.05, 8),
+        C.cwIron,
+        [0, hub.y, hub.z + 0.05],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, sphere(0.1, 10), C.cwBrass, [0, hub.y, hub.z]);
+      break;
+    }
+    case 'sorter': {
+      // A squat red-brick works with a slate roof, a brass hopper with a goodie
+      // in its mouth, a steaming chimney, a gauge, a gear and a little conveyor.
+      const goodie = (c: string) => (dead ? C.cwDead : c);
+      part(body, box(0.5, 0.32, 0.4), C.cwBrick, [0, 0.16, 0]);
+      part(body, box(0.55, 0.05, 0.45), C.cwSlate, [0, 0.345, 0]);
+      part(body, box(0.5, 0.03, 0.4), C.cwSnow, [0, 0.38, 0]);
+      part(body, cylinder(0.2, 0.2, 0.06, 10), C.cwBrass, [0.03, 0.5, 0.02]);
+      part(body, sphere(0.1, 8), goodie(C.cwGoodieGreen), [0.03, 0.6, 0.02]);
+      part(body, cylinder(0.22, 0.07, 0.07, 8), C.cwIronDark, [-0.19, 0.48, 0.1]);
+      part(body, cylinder(0.03, 0.09, 0.09, 8), C.cwBrass, [-0.19, 0.44, 0.1]);
+      part(body, sphere(0.09, 8), C.cwSnow, [-0.19, 0.6, 0.1], [1, 0.5, 1]);
+      if (on) part(body, sphere(0.11, 8), C.puff, [-0.19, 0.7, 0.1]);
+      part(
+        body,
+        cylinder(0.03, 0.12, 0.12, 12),
+        C.cwBrass,
+        [0.13, 0.25, -0.205],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(
+        body,
+        cylinder(0.035, 0.09, 0.09, 12),
+        dead ? C.cwSnow : C.cwCream,
+        [0.13, 0.25, -0.215],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(
+        body,
+        CreateTorus(`${name}-gear`, { diameter: 0.14, thickness: 0.04, tessellation: 10 }, scene),
+        C.cwCopper,
+        [-0.26, 0.2, -0.08],
+        [1, 1, 1],
+        [0, 0, Math.PI / 2],
+      );
+      part(body, box(0.1, 0.18, 0.03), C.cwDoorBlue, [-0.08, 0.09, -0.205]);
+      part(body, box(0.09, 0.09, 0.03), windowColor, [0.1, 0.13, -0.205]);
+      part(body, box(0.22, 0.03, 0.1), C.cwIronDark, [0.36, 0.12, 0]);
+      part(body, box(0.07, 0.07, 0.07), goodie(C.cwGoodieRed), [0.32, 0.17, 0]);
+      part(body, box(0.07, 0.07, 0.07), goodie(C.cwGoodieGreen), [0.41, 0.17, 0]);
+      if (dead)
+        part(
+          body,
+          cylinder(0.22, 0.015, 0.015, 5),
+          C.cwIronDark,
+          [-0.27, 0.22, -0.12],
+          [1, 1, 1],
+          [0, 0, 0.2],
+        );
+      break;
+    }
+    case 'rail-depot': {
+      // A teal painted shed with a verdigris gable (a clock in it), a brick
+      // chimney, and a rail stub with a little cart (the cart is a look only).
+      // A depot needs no power, so it never goes grey.
+      const from = mark();
+      part(
+        body,
+        prism(
+          [
+            [-0.29, 0.28],
+            [0.29, 0.28],
+            [0, 0.5],
+          ],
+          0.46,
+        ),
+        C.cwVerdigris,
+        [0, 0, 0],
+      );
+      turnSince(from, Math.PI / 2);
+      part(body, box(0.54, 0.28, 0.4), C.cwTeal, [0, 0.14, 0]);
+      part(body, box(0.05, 0.04, 0.5), C.cwSnow, [0, 0.505, 0]);
+      part(
+        body,
+        cylinder(0.025, 0.17, 0.17, 16),
+        C.cwBrass,
+        [0, 0.38, -0.2],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(
+        body,
+        cylinder(0.03, 0.13, 0.13, 16),
+        C.cwCream,
+        [0, 0.38, -0.21],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, box(0.08, 0.2, 0.08), C.cwBrick, [0.19, 0.4, 0.1]);
+      part(body, box(0.1, 0.03, 0.1), C.cwSnow, [0.19, 0.51, 0.1]);
+      if (on) part(body, sphere(0.1, 8), C.puff, [0.19, 0.6, 0.1]);
+      part(body, box(0.1, 0.12, 0.03), windowColor, [-0.14, 0.14, -0.205]);
+      part(body, box(0.12, 0.18, 0.03), C.cwDoor, [0.1, 0.09, -0.205]);
+      for (const x of [0.3, 0.4, 0.5]) part(body, box(0.04, 0.015, 0.18), C.cwDoor, [x, 0.01, 0]);
+      for (const z of [-0.06, 0.06]) part(body, box(0.4, 0.02, 0.015), C.cwBrass, [0.4, 0.025, z]);
+      // The cart: a wooden bed with a brass rim, two wheels and three goodies.
+      part(body, box(0.2, 0.05, 0.11), C.log, [0.42, 0.09, 0]);
+      part(body, box(0.21, 0.015, 0.12), C.cwBrass, [0.42, 0.12, 0]);
+      for (const z of [-0.06, 0.06]) {
+        part(
+          body,
+          cylinder(0.02, 0.07, 0.07, 10),
+          C.cwBrass,
+          [0.42, 0.05, z],
+          [1, 1, 1],
+          [Math.PI / 2, 0, 0],
+        );
+      }
+      [C.cwGoodieRed, C.cwGoodieGreen, C.cwGoodieYellow].forEach((c, i) => {
+        part(body, sphere(0.06, 8), c, [0.36 + i * 0.06, 0.16, 0]);
+      });
+      break;
+    }
+    case 'research-bench': {
+      // A low cream cabin with a copper gable and a glass skylight, a window
+      // with a flower box, a drafting table with the blueprint on it, a lamp
+      // post and a steaming pipe.
+      const from = mark();
+      part(
+        body,
+        prism(
+          [
+            [-0.27, 0.24],
+            [0.27, 0.24],
+            [0, 0.4],
+          ],
+          0.44,
+        ),
+        C.cwCopper,
+        [0, 0, 0],
+      );
+      turnSince(from, Math.PI / 2);
+      part(body, box(0.48, 0.24, 0.4), C.cwCream, [0, 0.12, 0]);
+      part(body, box(0.12, 0.05, 0.1), dead ? C.cwDead : C.glass, [0.04, 0.4, 0.05]);
+      part(
+        body,
+        cylinder(0.03, 0.09, 0.09, 8),
+        C.cwBrass,
+        [-0.1, 0.4, 0.06],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, box(0.1, 0.1, 0.03), windowColor, [-0.12, 0.14, -0.205]);
+      part(body, box(0.14, 0.03, 0.04), C.cwDoor, [-0.12, 0.08, -0.22]);
+      [C.petal, C.flame, C.petalAlt].forEach((c, i) =>
+        part(body, sphere(0.035, 6), c, [-0.17 + i * 0.05, 0.11, -0.22]),
+      );
+      part(body, box(0.1, 0.18, 0.03), C.cwDoor, [0.1, 0.09, -0.205]);
+      part(body, box(0.22, 0.02, 0.15), C.log, [0.34, 0.15, -0.1]);
+      for (const [x, z] of [
+        [0.26, -0.16],
+        [0.42, -0.16],
+        [0.26, -0.04],
+        [0.42, -0.04],
+      ] as const) {
+        part(body, box(0.02, 0.14, 0.02), C.log, [x, 0.07, z]);
+      }
+      part(body, box(0.16, 0.006, 0.1), C.cwSnow, [0.34, 0.163, -0.1]);
+      part(body, box(0.12, 0.008, 0.008), C.cwBlueprint, [0.34, 0.168, -0.1]);
+      part(body, box(0.008, 0.008, 0.07), C.cwBlueprint, [0.31, 0.168, -0.1]);
+      part(body, cylinder(0.3, 0.02, 0.02, 6), C.cwIron, [-0.3, 0.15, -0.12]);
+      part(body, sphere(0.06, 8), lampColor, [-0.3, 0.32, -0.12]);
+      part(body, cylinder(0.34, 0.045, 0.045, 8), C.cwIronDark, [0.17, 0.4, 0.1]);
+      part(body, sphere(0.07, 8), C.cwSnow, [0.17, 0.57, 0.1], [1, 0.5, 1]);
+      if (on) part(body, sphere(0.09, 8), C.puff, [0.17, 0.66, 0.1]);
+      break;
+    }
+    case 'clockwork-beacon': {
+      // A slim iron lattice tower on a riveted base: a brass belt, a copper
+      // gear, a lantern box that glows when it has power, a green copper cone
+      // roof with snow. Out: dark glass. No power: grey glass.
+      const lean = Math.atan(0.105 / 0.76);
+      part(body, cylinder(0.12, 0.2, 0.3, 8), C.cwIronDark, [0, 0.06, 0]);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          part(
+            body,
+            cylinder(0.8, 0.02, 0.02, 5),
+            C.cwIron,
+            [sx * 0.0875, 0.5, sz * 0.0875],
+            [1, 1, 1],
+            [-sz * lean, 0, sx * lean],
+          );
+        }
+      }
+      for (const [y, w] of [
+        [0.25, 0.2],
+        [0.45, 0.16],
+        [0.66, 0.11],
+      ] as const) {
+        for (const a of [0, 1]) {
+          for (const side of [-1, 1]) {
+            part(body, box(a === 0 ? w : 0.014, 0.014, a === 0 ? 0.014 : w), C.cwIron, [
+              a === 0 ? 0 : side * (w / 2),
+              y,
+              a === 0 ? side * (w / 2) : 0,
+            ]);
+          }
+        }
+      }
+      part(body, cylinder(0.04, 0.19, 0.19, 10), C.cwBrass, [0, 0.48, 0]);
+      part(
+        body,
+        CreateTorus(`${name}-gear`, { diameter: 0.12, thickness: 0.035, tessellation: 10 }, scene),
+        C.cwCopper,
+        [0, 0.3, -0.13],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, cylinder(0.03, 0.14, 0.14, 10), C.cwBrass, [0, 0.88, 0]);
+      const glass = on ? C.cwBeaconGlass : dead ? C.cwDead : C.windowOut;
+      part(on ? glow : body, box(0.2, 0.18, 0.2), glass, [0, 0.99, 0]);
+      if (on) part(glow, sphere(0.1, 8), C.joyCore, [0, 0.99, 0]);
+      part(body, cylinder(0.26, 0, 0.3, 10), C.cwVerdigris, [0, 1.21, 0]);
+      part(body, sphere(0.12, 8), C.cwSnow, [0, 1.3, 0], [1, 0.5, 1]);
+      break;
+    }
+    case 'gift-wrapper': {
+      // A wrapping table under a snowy lamp, a big ribbon spool and a wrapped
+      // present coming off the end: a steaming-free, squat Christmas works.
+      part(body, box(0.5, 0.05, 0.34), C.cwCream, [0, 0.2, 0]);
+      for (const [x, z] of [
+        [-0.2, -0.12],
+        [0.2, -0.12],
+        [-0.2, 0.12],
+        [0.2, 0.12],
+      ] as const) {
+        part(body, box(0.04, 0.18, 0.04), C.cwDoor, [x, 0.09, z]);
+      }
+      part(
+        body,
+        cylinder(0.14, 0.2, 0.2, 14),
+        C.ribbon,
+        [-0.14, 0.3, 0.02],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(
+        body,
+        cylinder(0.16, 0.06, 0.06, 8),
+        C.cwBrass,
+        [-0.14, 0.3, 0.02],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      );
+      part(body, box(0.16, 0.14, 0.16), dead ? C.cwDead : C.crateMint, [0.14, 0.29, -0.02]);
+      part(body, box(0.17, 0.145, 0.04), C.ribbon, [0.14, 0.29, -0.02]);
+      part(body, box(0.04, 0.145, 0.17), C.ribbon, [0.14, 0.29, -0.02]);
+      part(body, cylinder(0.3, 0.02, 0.02, 6), C.cwIron, [0.25, 0.4, 0.14]);
+      part(body, sphere(0.1, 8), C.cwSnow, [0.25, 0.57, 0.14], [1, 0.5, 1]);
+      part(body, sphere(0.05, 8), lampColor, [0.25, 0.52, 0.14]);
+      break;
+    }
     default:
       if (FENCES.has(buildingId)) {
         // The map's own fence look (`fence-props.ts`), one hex edge long.
@@ -1801,6 +2095,30 @@ function buildModel(
     };
     zee(0.1, top + 0.12, 0.12);
     zee(0.28, top + 0.3, 0.16);
+  }
+  if (dead) {
+    // No power (#874): a gold bolt floats over the roof (in the body, not the glow, to save a draw call).
+    let top = 0;
+    for (const mesh of body) {
+      mesh.computeWorldMatrix(true);
+      top = Math.max(top, mesh.getBoundingInfo().boundingBox.maximumWorld.y);
+    }
+    part(
+      body,
+      box(0.05, 0.13, 0.025),
+      C.cwBolt,
+      [0.025, top + 0.14, -0.05],
+      [1, 1, 1],
+      [0, 0, -0.45],
+    );
+    part(
+      body,
+      box(0.05, 0.13, 0.025),
+      C.cwBolt,
+      [-0.025, top + 0.07, -0.05],
+      [1, 1, 1],
+      [0, 0, -0.45],
+    );
   }
   // Each level stands a little bigger (not a fence: `buildFence` sizes its own levels).
   const { across, up } = FENCES.has(buildingId) ? { across: 1, up: 1 } : levelScale(l);

@@ -345,3 +345,129 @@ describe('every building has a model (#715)', () => {
     }
   });
 });
+
+describe('Clockwork Isle machine models (#874 C5a)', () => {
+  const engine = new NullEngine({
+    renderWidth: 390,
+    renderHeight: 844,
+    textureSize: 1,
+    deterministicLockstep: false,
+    lockstepMaxSteps: 1,
+  });
+  afterEach(() => {
+    for (const scene of [...engine.scenes]) scene.dispose();
+  });
+
+  /** TUNE: a machine is a vinyl toy, not a diorama (mobile budget, CLAUDE.md rule 8). */
+  const TRIANGLE_CAP = 3000;
+  const IDS = [
+    'windmill',
+    'sorter',
+    'rail-depot',
+    'research-bench',
+    'clockwork-beacon',
+    'gift-wrapper',
+  ];
+  const MACHINES = GAME_DATA.buildings.filter((b) => IDS.includes(b.id));
+  const looks = ['plain', 'out', 'unpowered'] as const;
+  const triangles = (m: { body: Mesh; glow: Mesh | null }) =>
+    (m.body.getTotalIndices() + (m.glow?.getTotalIndices() ?? 0)) / 3;
+
+  it('covers every building only a Clockwork Isle has', () => {
+    const only = GAME_DATA.buildings
+      .filter((b) => b.patchTypes?.length === 1 && b.patchTypes[0] === 'clockwork-isle')
+      .map((b) => b.id);
+    expect(MACHINES.map((b) => b.id).sort((a, b) => (a < b ? -1 : 1))).toEqual(
+      only.sort((a, b) => (a < b ? -1 : 1)),
+    );
+  });
+
+  it('has a model of its own for every Clockwork building, at every level and look', () => {
+    const scene = new Scene(engine);
+    for (const b of MACHINES) {
+      for (let level = 1; level <= b.levels.length; level++) {
+        for (const look of looks) {
+          buildBuildingModel(scene, b.id, look, level);
+        }
+      }
+    }
+    expect([...plainMarkers].filter((id) => MACHINES.some((b) => b.id === id))).toEqual([]);
+  });
+
+  it('keeps each look under the triangle cap and to one body and one glow mesh', () => {
+    const scene = new Scene(engine);
+    for (const b of MACHINES) {
+      for (let level = 1; level <= b.levels.length; level++) {
+        for (const look of looks) {
+          const before = scene.meshes.length;
+          const model = buildBuildingModel(scene, b.id, look, level);
+          expect(triangles(model), `${b.id} L${String(level)} ${look}`).toBeLessThanOrEqual(
+            TRIANGLE_CAP,
+          );
+          expect(scene.meshes.length - before).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it('stands Sorter, Depot and Bench squat, Windmills and the Beacon tall', () => {
+    const scene = new Scene(engine);
+    const height = (id: string, level = 1) =>
+      buildBuildingModel(scene, id, 'plain', level).body.getBoundingInfo().boundingBox.maximum.y;
+    for (const squat of ['sorter', 'rail-depot', 'research-bench', 'gift-wrapper']) {
+      expect(height(squat), squat).toBeLessThan(0.8);
+    }
+    expect(height('windmill')).toBeGreaterThan(0.9);
+    expect(height('windmill', 2)).toBeGreaterThan(height('windmill', 1));
+    expect(height('clockwork-beacon')).toBeGreaterThan(1.1);
+    expect(height('windmill')).toBeGreaterThan(height('sorter') * 1.2);
+  });
+
+  it('sits centred on its tile, inside the tile', () => {
+    const scene = new Scene(engine);
+    for (const b of MACHINES) {
+      const { body } = buildBuildingModel(scene, b.id, 'plain', 1);
+      // The Depot's cart and rail stub run out to one side; everything stays on the tile.
+      expect(footprintReach(body), b.id).toBeLessThan(0.7);
+      expect(footprintEdgeReach(body), b.id).toBeLessThan(TILE_FOOTPRINT.edge + 0.05);
+    }
+  });
+
+  it('shows working, resting and needs-power as three different looks', () => {
+    const scene = new Scene(engine);
+    for (const id of ['windmill', 'sorter', 'gift-wrapper', 'clockwork-beacon']) {
+      const colours = looks.map((look) => {
+        const { body, glow } = buildBuildingModel(scene, id, look, 1);
+        const sum = (m: Mesh | null) =>
+          [...(m?.getVerticesData(VertexBuffer.ColorKind) ?? [])].reduce((a, v) => a + v, 0);
+        return `${String(sum(body).toFixed(2))}/${String(glow?.getTotalVertices() ?? 0)}`;
+      });
+      expect(new Set(colours).size, id).toBe(3);
+    }
+  });
+
+  it('floats a gold bolt over a machine with no power, in the body (no glow mesh to pay for)', () => {
+    const scene = new Scene(engine);
+    const c = Color3.FromHexString(BUILDING_COLORS.cwBolt).toLinearSpace();
+    const gold = (m: Mesh | null) =>
+      (m?.getVerticesData(VertexBuffer.ColorKind) ?? []).some(
+        (v, i, all) =>
+          i % 4 === 0 &&
+          Math.abs(v - c.r) < 1e-4 &&
+          Math.abs((all[i + 1] ?? 0) - c.g) < 1e-4 &&
+          Math.abs((all[i + 2] ?? 0) - c.b) < 1e-4,
+      );
+    for (const id of ['sorter', 'clockwork-beacon', 'gift-wrapper']) {
+      expect(gold(buildBuildingModel(scene, id, 'unpowered', 1).body), id).toBe(true);
+      expect(gold(buildBuildingModel(scene, id, 'plain', 1).body), `${id} working`).toBe(false);
+    }
+  });
+
+  it('keeps the Windmill body free of sails: the BladeField turns them', () => {
+    const scene = new Scene(engine);
+    const l1 = buildBuildingModel(scene, 'windmill', 'plain', 1).body;
+    const reach = footprintReach(l1);
+    // Sails would stretch it well past the tower's own base.
+    expect(reach).toBeLessThan(0.3);
+  });
+});

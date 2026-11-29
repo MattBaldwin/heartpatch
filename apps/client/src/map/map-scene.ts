@@ -41,6 +41,7 @@ import { BuildingField, type BuildingPlacement } from '../procedural/buildings/b
 import { BorderField } from './border-field.js';
 import { BuildAreaField, type BuildAreaView } from './build-area.js';
 import { buildAreaAt, type BuildAreaHit } from './build-area-layout.js';
+import { BladeField } from './blade-field.js';
 import { BulbField } from './bulb-field.js';
 import { clockworkFrost, type ClockworkFrost } from './clockwork-frost.js';
 import {
@@ -202,6 +203,8 @@ export interface MapSceneStats {
   readonly bulbs: number;
   readonly bulbsLit: boolean;
   readonly bulbsTwinkle: boolean;
+  /** Windmills whose sails are drawn (#874 C5a). */
+  readonly blades: number;
   /**
    * The Patch Tree (#37 2d), or null while it isn't planted (or its post
    * isn't on this map): its post, the ornaments drawn (at most
@@ -478,6 +481,8 @@ export class MapScene {
   private readonly fences: FenceField;
   /** Twinkle Lights' bulbs (#37 2a): one thin-instanced quad, lit on December nights. */
   private readonly bulbs: BulbField;
+  /** A Clockwork Isle's windmill sails (#874 C5a): one turning mesh. */
+  private readonly blades: BladeField;
   private lightsTiles = 0;
   /** The Patch Tree (#37 2d): one mesh, its ornaments and star in it; and its post tile. */
   private readonly tree: TreeField;
@@ -628,6 +633,7 @@ export class MapScene {
     });
     // Before `applyAmbient`, which says whether they're lit and twinkle.
     this.bulbs = new BulbField(scene, this.clock);
+    this.blades = new BladeField(scene, this.clock, () => this.mode === 'live');
     this.tree = new TreeField(scene, this.clock);
     // Start as the tier and motion setting say, so nothing shows for a frame
     // that would then be hidden (drifting motes under reduced motion).
@@ -743,6 +749,7 @@ export class MapScene {
       bulbs: this.bulbs.count,
       bulbsLit: this.bulbs.count > 0 && this.bulbs.state.lit,
       bulbsTwinkle: this.bulbs.count > 0 && this.bulbs.state.twinkle,
+      blades: this.blades.count,
       tree: this.treeStats(),
       keepersWearing: this.keepers.handles.map((h) => h.params.worn),
       props: this.propCount,
@@ -1106,11 +1113,14 @@ export class MapScene {
     // Fires and habitats (#18), and the warm glow over tiles a lit fire keeps safe.
     // A bridge (#621) lies along the river's banks: the land tiles say which way.
     const landKeys = new Set(view.tiles.filter((t) => !isWaterTile(t)).map((t) => hexKey(t)));
-    this.placed = mapBuildings(view, HEX_SIZE).map(({ tile, building, at, fills }) => ({
+    const onMap = mapBuildings(view, HEX_SIZE);
+    this.placed = onMap.map(({ tile, building, at, fills }) => ({
       buildingId: building.buildingId,
       ...(building.buildingId === 'bridge' ? { yaw: bridgeYaw(tile, landKeys) } : {}),
       level: building.level,
       lit: building.lit,
+      // A Clockwork Isle machine cut off from power (#874), as the server says.
+      ...(building.unpowered === true ? { unpowered: true } : {}),
       // A resource building or the Warehouse napping (#601): unpaid upkeep,
       // its homestead cut off, or out of season (a Pumpkin Barn after Halloween).
       asleep:
@@ -1132,6 +1142,24 @@ export class MapScene {
             ? MAP_OUTER_FIRE_SCALE
             : MAP_OUTER_BUILDING_SCALE),
     }));
+    // Windmill sails (#874 C5a): hung on the tower just placed, turned by the tile's wind.
+    this.blades.set(
+      onMap.flatMap(({ tile, building }, i) => {
+        const p = this.placed[i];
+        if (building.buildingId !== 'windmill' || !p) return [];
+        return [
+          {
+            x: p.x,
+            y: p.y ?? 0,
+            z: p.z,
+            scale: p.scale ?? 1,
+            level: building.level,
+            wind: tile.wind,
+            resting: p.asleep === true,
+          },
+        ];
+      }),
+    );
     this.nodeField.set(view);
     this.drawBuildings();
     // Fence segments on the edges (#203): a border reads as one fence line.
