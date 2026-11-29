@@ -497,6 +497,8 @@ export class MapScene {
   private readonly shadowTiles: HexKey[] = [];
   /** Tiles whose props are cleared away now (`clearProps`). */
   private propsCleared = new Set<HexKey>();
+  /** A Clockwork Isle's wire and rail tiles (#874): their props step aside too. */
+  private lineTiles: ReadonlySet<HexKey> = new Set();
   /** Each tile's terrain when the map was built: a tile cleared since loses its props (#242). */
   private readonly builtTerrain = new Map<HexKey, string>();
   /** Land that moved into the home tile mesh (`adoptHomes`): its index there. */
@@ -1304,6 +1306,12 @@ export class MapScene {
     return outer;
   }
 
+  /** Wire and rail tiles (#874): their props step aside, as for a building, so nothing pokes through. */
+  setLineTiles(keys: ReadonlySet<HexKey>): void {
+    this.lineTiles = new Set(keys);
+    this.clearProps();
+  }
+
   /** The terrain plugin's frost option (#874): a Clockwork Isle's, else none. */
   private frostOption(): { frost?: ClockworkFrost } {
     return this.frost ? { frost: this.frost } : {};
@@ -1729,7 +1737,7 @@ export class MapScene {
         continue;
       }
       const wasCleared = this.builtTerrain.get(key) !== tile.terrain;
-      if (tile.buildings.length > 0 || wasCleared) cleared.add(key);
+      if (tile.buildings.length > 0 || wasCleared || this.lineTiles.has(key)) cleared.add(key);
     }
     const same =
       cleared.size === this.propsCleared.size &&

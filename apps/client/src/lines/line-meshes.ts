@@ -39,7 +39,7 @@ export const LINE_LOOK = {
 
 /** The wire's tint by power (multiplies its white vertex colour; drawn unlit). */
 export const WIRE_TINT: { readonly lit: Rgb; readonly dark: Rgb } = {
-  lit: [1, 0.82, 0.32], // TUNE: a warm Spark glow, day and night
+  lit: [1, 0.9, 0.48], // TUNE: a warm, near-white Spark glow (unlit, so it shines at night)
   dark: [0.26, 0.18, 0.15], // TUNE: a cold copper cable
 };
 

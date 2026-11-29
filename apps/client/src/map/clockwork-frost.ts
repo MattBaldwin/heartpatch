@@ -24,7 +24,7 @@ export const FROST_LOOK = {
    * all but goes and the tint deepens to a cool moonlit blue, so lit wires,
    * bulbs and warm windows glow against it instead of a grey overcast.
    */
-  night: { color: [0.62, 0.72, 1] as const, tint: 0.38, rim: 0.15 },
+  night: { color: [0.46, 0.56, 0.95] as const, tint: 0.62, rim: 0.12 }, // TUNE: moonlit blue, more contrast
 } as const;
 
 /** sRGB (0–1) to linear, as Babylon's `toLinearSpace` does. */

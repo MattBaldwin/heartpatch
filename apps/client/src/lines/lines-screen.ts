@@ -12,7 +12,7 @@ import {
 import type { BuildCard } from '../building/build-model.js';
 import type { BuildSource } from '../building/tile-build.js';
 import { COMMAND_RETRY_MS, sendCommand } from '../inventory/send-command.js';
-import type { MapLayer, TileActions } from '../map/map-screen.js';
+import type { MapLayer, MapLayerHost, TileActions } from '../map/map-screen.js';
 import { newIdempotencyKey } from '../net/idempotency-key.js';
 import { buttonClass } from '../ui/button/button.js';
 import { el, messageOf } from '../ui/dom.js';
@@ -80,6 +80,7 @@ export function createLines(options: LinesOptions): Lines {
 
   let view: MapView | null = null;
   let field: LineField | null = null;
+  let host: MapLayerHost | null = null;
   const listeners: (() => void)[] = [];
   /** Bumped when the map changes, so a late answer to an old map is dropped. */
   let generation = 0;
@@ -109,7 +110,10 @@ export function createLines(options: LinesOptions): Lines {
 
   function draw(): void {
     if (!field || !view) return;
-    field.draw(isClockworkView(view) ? feed.lines : [], byKey(view));
+    const lines = isClockworkView(view) ? feed.lines : [];
+    field.draw(lines, byKey(view));
+    // Props step aside on line tiles, so no shrub pokes through a rail (render-check).
+    host?.keepClear?.(new Set(lines.map(hexKey)));
     options.invalidate();
   }
 
@@ -303,10 +307,12 @@ export function createLines(options: LinesOptions): Lines {
   };
 
   const layer: MapLayer = {
-    attach: (scene, next) => {
+    attach: (scene, next, h) => {
       field = new LineField(scene);
+      host = h ?? null;
       scene.onDisposeObservable.addOnce(() => {
         field = null;
+        host = null;
       });
       follow(next);
     },

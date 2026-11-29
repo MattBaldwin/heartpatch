@@ -164,7 +164,9 @@ await boot(canvas, {
           // A Clockwork Isle's wires and rails (#874), as the lines layer draws them.
           lineField = new LineField(scene);
           const byKey = new Map(view.tiles.map((t) => [hexKey(t), t]));
-          lineField.draw(galleryLines(view), byKey);
+          const sample = galleryLines(view);
+          lineField.draw(sample, byKey);
+          map.setLineTiles(new Set(sample.map(hexKey)));
           // With `&built=1`, roads loop round the buildings by each Heart Seed.
           if (params.get('built') === '1') {
             new RoadField(scene).drawRoads(galleryRoads(view), byKey, [], true);
