@@ -415,9 +415,9 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
     const height = (id: string, level = 1) =>
       buildBuildingModel(scene, id, 'plain', level).body.getBoundingInfo().boundingBox.maximum.y;
     for (const squat of ['sorter', 'rail-depot', 'research-bench', 'gift-wrapper']) {
-      expect(height(squat), squat).toBeLessThan(0.8);
+      expect(height(squat), squat).toBeLessThan(1.05);
     }
-    expect(height('windmill')).toBeGreaterThan(0.9);
+    expect(height('windmill')).toBeGreaterThan(1.4);
     expect(height('windmill', 2)).toBeGreaterThan(height('windmill', 1));
     expect(height('clockwork-beacon')).toBeGreaterThan(1.1);
     expect(height('windmill')).toBeGreaterThan(height('sorter') * 1.2);
@@ -430,6 +430,29 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
       // The Depot's cart and rail stub run out to one side; everything stays on the tile.
       expect(footprintReach(body), b.id).toBeLessThan(0.7);
       expect(footprintEdgeReach(body), b.id).toBeLessThan(TILE_FOOTPRINT.edge + 0.05);
+    }
+  });
+
+  it('centres every machine on its tile: the body box is centred on the origin in x and z', () => {
+    const scene = new Scene(engine);
+    for (const b of MACHINES) {
+      for (const look of looks) {
+        const { body, glow } = buildBuildingModel(scene, b.id, look, 1);
+        let [lo, hi, near, far] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const mesh of [body, glow]) {
+          if (!mesh) continue;
+          mesh.refreshBoundingInfo();
+          const box = mesh.getBoundingInfo().boundingBox;
+          lo = Math.min(lo, box.minimum.x);
+          hi = Math.max(hi, box.maximum.x);
+          near = Math.min(near, box.minimum.z);
+          far = Math.max(far, box.maximum.z);
+        }
+        // The Windmill's hub stands out in front of its tower (-z), and sails hang on it.
+        const zSlack = b.id === 'windmill' ? 0.16 : 0.05;
+        expect(Math.abs((lo + hi) / 2), `${b.id} ${look} x`).toBeLessThan(0.05);
+        expect(Math.abs((near + far) / 2), `${b.id} ${look} z`).toBeLessThan(zSlack);
+      }
     }
   });
 
@@ -468,6 +491,6 @@ describe('Clockwork Isle machine models (#874 C5a)', () => {
     const l1 = buildBuildingModel(scene, 'windmill', 'plain', 1).body;
     const reach = footprintReach(l1);
     // Sails would stretch it well past the tower's own base.
-    expect(reach).toBeLessThan(0.3);
+    expect(reach).toBeLessThan(0.45);
   });
 });

@@ -427,7 +427,6 @@ const machineKind = (kind: string | undefined) =>
  * buildings from the server).
  */
 export function withClockworkMachines(view: MapView): MapView {
-  const seeds = new Set(findHomeBases(view.tiles).map((h) => hexKey(h.seed)));
   const kinds = new Map(GAME_DATA.buildings.map((b) => [b.id, b.kind]));
   const looks: readonly { id: string; level?: number; unpowered?: true; lit?: boolean }[] = [
     { id: 'windmill' },
@@ -440,23 +439,38 @@ export function withClockworkMachines(view: MapView): MapView {
     { id: 'gift-wrapper' },
   ];
   let n = 0;
-  const homes = view.tiles
-    .filter((t) => t.ownerUserId !== null && t.homeSlot !== null && !seeds.has(hexKey(t)))
-    .sort((a, b) => a.q - b.q || a.r - b.r);
+  // Homestead land out past the home ring (`homeSlot` null): a building there draws
+  // centred on its tile, as real machines do (only a habitat fills a home ring tile).
+  const seedOf = new Map(
+    findHomeBases(view.tiles).map((h) => [h.seed.ownerUserId, h.seed] as const),
+  );
   const byKey = new Map<string, PublicBuilding>();
-  for (const t of homes) {
-    const look = looks[n % looks.length];
-    if (!look) continue;
-    byKey.set(hexKey(t), {
-      id: `0190a8c4-0000-7000-8000-c${String(++n).padStart(11, '0')}`,
-      buildingId: look.id,
-      kind: machineKind(kinds.get(look.id)),
-      level: look.level ?? 1,
-      spot: 1,
-      lit: look.lit ?? null,
-      safeRadius: null,
-      ...(look.unpowered ? { unpowered: true as const } : {}),
-    });
+  for (const [owner, seed] of seedOf) {
+    if (owner === null) continue;
+    const land = view.tiles
+      .filter(
+        (t) =>
+          t.ownerUserId === owner &&
+          t.homeSlot === null &&
+          t.buildings.length === 0 &&
+          !isWaterTile(t),
+      )
+      .sort((a, b) => hexDistance(a, seed) - hexDistance(b, seed) || a.q - b.q || a.r - b.r)
+      .slice(0, looks.length);
+    for (const t of land) {
+      const look = looks[n % looks.length];
+      if (!look) continue;
+      byKey.set(hexKey(t), {
+        id: `0190a8c4-0000-7000-8000-c${String(++n).padStart(11, '0')}`,
+        buildingId: look.id,
+        kind: machineKind(kinds.get(look.id)),
+        level: look.level ?? 1,
+        spot: 0,
+        lit: look.lit ?? null,
+        safeRadius: null,
+        ...(look.unpowered ? { unpowered: true as const } : {}),
+      });
+    }
   }
   return {
     ...view,

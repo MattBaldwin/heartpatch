@@ -1,7 +1,7 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { afterEach, describe, expect, it } from 'vitest';
-import { WINDMILL_BLADES } from '../procedural/buildings/building-config.js';
+import { MACHINE_SCALE, WINDMILL_BLADES } from '../procedural/buildings/building-config.js';
 import { levelScale } from '../procedural/buildings/building-models.js';
 import {
   BladeField,
@@ -62,14 +62,15 @@ describe('windmill blades (#874 C5a)', () => {
   it('hangs the sails on the tower hub, scaled and turned with the building', () => {
     const [one] = bladeInstances([spot({ level: 2, yaw: 0 })]);
     const { across, up } = levelScale(2);
+    const k = MACHINE_SCALE['windmill'] ?? 1;
     const m = one?.matrix.m ?? [];
     expect(m[12]).toBeCloseTo(1);
-    expect(m[13]).toBeCloseTo(0.2 + WINDMILL_BLADES.hub.y * up * 1.2);
-    expect(m[14]).toBeCloseTo(-2 + WINDMILL_BLADES.hub.z * across * 1.2);
+    expect(m[13]).toBeCloseTo(0.2 + WINDMILL_BLADES.hub.y * up * 1.2 * k);
+    expect(m[14]).toBeCloseTo(-2 + WINDMILL_BLADES.hub.z * across * 1.2 * k);
     expect(one?.count).toBe(6);
     // Turned a quarter, the axle's offset swings to the side.
     const [turned] = bladeInstances([spot({ yaw: Math.PI / 2 })]);
-    expect(turned?.matrix.m[12]).toBeCloseTo(1 + WINDMILL_BLADES.hub.z * 1.2);
+    expect(turned?.matrix.m[12]).toBeCloseTo(1 + WINDMILL_BLADES.hub.z * 1.2 * k);
     expect(turned?.matrix.m[14]).toBeCloseTo(-2, 5);
   });
 

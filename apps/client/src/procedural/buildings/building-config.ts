@@ -151,9 +151,9 @@ export const BUILDING_COLORS = {
  * 150 %). Resting windmills, reduced motion, a low tier and WebGPU stand still.
  */
 export const WINDMILL_BLADES = {
-  hub: { y: 0.74, z: -0.2 },
+  hub: { y: 0.92, z: -0.2 },
   counts: [4, 6],
-  length: 0.4,
+  length: 0.5,
   rps: [0.18, 0.24, 0.36],
 } as const; // TUNE
 
@@ -197,3 +197,28 @@ export const GLOW = 1.1; // TUNE
  * units (a level-1 fire is ~1 across), sRGB, and its alpha at the middle.
  */
 export const FIRE_POOL = { radius: 1.1, color: '#ff8a3a', alpha: 0.38 } as const; // TUNE
+
+/**
+ * How much bigger each Clockwork Isle machine stands than it is modelled
+ * (#874 C5a): next to the Ember Den, a Keeper and the dome they read at home
+ * building scale, squat ones (Sorter, Depot, Bench, Wrapper) and tall ones
+ * (Windmill, Beacon) alike. The windmill's hub and sails take the same factor
+ * (`map/blade-field.ts`). The squat ones are also centred on their tile
+ * first, so a conveyor or a cart doesn't pull the toy off the middle.
+ */
+export const MACHINE_SCALE: Readonly<Record<string, number>> = {
+  windmill: 1.3,
+  sorter: 1.3,
+  'rail-depot': 1.25,
+  'research-bench': 1.3,
+  'clockwork-beacon': 1.2,
+  'gift-wrapper': 1.4,
+}; // TUNE
+
+/** The machines whose body is centred on its tile before scaling (the rest are symmetric). */
+export const MACHINE_CENTRED: ReadonlySet<string> = new Set([
+  'sorter',
+  'rail-depot',
+  'research-bench',
+  'gift-wrapper',
+]);

@@ -11,7 +11,11 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { BUILDING_COLORS as C, WINDMILL_BLADES } from '../procedural/buildings/building-config.js';
+import {
+  BUILDING_COLORS as C,
+  MACHINE_SCALE,
+  WINDMILL_BLADES,
+} from '../procedural/buildings/building-config.js';
 import { levelScale } from '../procedural/buildings/building-models.js';
 import type { TerrainClock } from './terrain-plugin.js';
 
@@ -76,15 +80,21 @@ export function bladeCount(level: number): number {
 /** Where each windmill's sails hang and how they turn (pure, so it's unit-tested). */
 export function bladeInstances(spots: readonly BladeSpot[]): BladeInstance[] {
   const hub = WINDMILL_BLADES.hub;
+  // The tower stands at `MACHINE_SCALE` (the model is bigger than it is built), so its hub does too.
+  const k = MACHINE_SCALE['windmill'] ?? 1;
   return spots.map((s) => {
     const { across, up } = levelScale(s.level);
     const yaw = s.yaw ?? 0;
     // The axle sits in front of the tower (-z at yaw 0); turn that offset with the building.
-    const out = hub.z * across * s.scale;
+    const out = hub.z * across * s.scale * k;
     const matrix = Matrix.Compose(
-      new Vector3(s.scale * across, s.scale * across, s.scale * across),
+      new Vector3(s.scale * across * k, s.scale * across * k, s.scale * across * k),
       Quaternion.RotationYawPitchRoll(yaw, 0, 0),
-      new Vector3(s.x + Math.sin(yaw) * out, s.y + hub.y * up * s.scale, s.z + Math.cos(yaw) * out),
+      new Vector3(
+        s.x + Math.sin(yaw) * out,
+        s.y + hub.y * up * s.scale * k,
+        s.z + Math.cos(yaw) * out,
+      ),
     );
     return {
       matrix,

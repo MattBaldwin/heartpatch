@@ -15,6 +15,8 @@ import { HEX_SIZE } from '../../map/map-config.js';
 import {
   BUILDING_COLORS as C,
   LEVEL_SCALE,
+  MACHINE_CENTRED,
+  MACHINE_SCALE,
   NAP_DIM,
   TILE_FOOTPRINT,
   WINDMILL_BLADES,
@@ -1789,14 +1791,35 @@ function buildModel(
       // hub (`WINDMILL_BLADES.hub`). L2: a teal tower with a brass band.
       const hub = WINDMILL_BLADES.hub;
       part(body, cylinder(0.17, 0.42, 0.46, 12), C.cwBrick, [0, 0.085, 0]);
-      part(body, cylinder(0.6, 0.24, 0.4, 12), l >= 2 ? C.cwTeal : C.cwCream, [0, 0.47, 0]);
-      part(body, cylinder(0.035, 0.335, 0.335, 12), l >= 2 ? C.cwTealLo : C.cwCreamLo, [0, 0.4, 0]);
-      if (l >= 2) part(body, cylinder(0.035, 0.295, 0.295, 12), C.cwBrass, [0, 0.6, 0]);
-      part(body, box(0.1, 0.16, 0.04), C.cwDoor, [0, 0.25, -0.19]);
-      part(body, sphere(0.09, 8), windowColor, [0, 0.5, -0.15], [1, 1, 0.4]);
-      part(body, sphere(0.3, 10), C.cwCopper, [0, 0.8, 0], [1, 0.6, 1]);
-      part(body, sphere(0.26, 8), C.cwVerdigris, [0, 0.87, 0], [1, 0.35, 1]);
-      part(body, sphere(0.14, 8), C.cwSnow, [0, 0.93, 0], [1, 0.45, 1]);
+      part(body, cylinder(0.85, 0.24, 0.4, 12), l >= 2 ? C.cwTeal : C.cwCream, [0, 0.595, 0]);
+      part(body, cylinder(0.035, 0.34, 0.34, 12), l >= 2 ? C.cwTealLo : C.cwCreamLo, [0, 0.45, 0]);
+      if (l >= 2) part(body, cylinder(0.035, 0.29, 0.29, 12), C.cwBrass, [0, 0.8, 0]);
+      part(body, box(0.12, 0.2, 0.04), C.cwDoor, [0, 0.27, -0.2]);
+      // Painted planks: dark lines down the tower, and a rivet row on the plinth.
+      around(8, (a) => {
+        part(
+          body,
+          box(0.012, 0.6, 0.012),
+          l >= 2 ? C.cwTealLo : C.cwCreamLo,
+          [Math.sin(a) * 0.17, 0.62, -Math.cos(a) * 0.17 * 0.99],
+          [1, 1, 1],
+          [0, a, 0],
+        );
+      });
+      around(10, (a) => {
+        part(
+          body,
+          box(0.035, 0.035, 0.035),
+          C.cwBrass,
+          [Math.sin(a) * 0.235, 0.15, Math.cos(a) * 0.235],
+          [1, 1, 1],
+          [0, a, 0],
+        );
+      });
+      part(body, sphere(0.12, 8), windowColor, [0, 0.62, -0.16], [1, 1, 0.4]);
+      part(body, sphere(0.3, 10), C.cwCopper, [0, 1.06, 0], [1, 0.6, 1]);
+      part(body, sphere(0.26, 8), C.cwVerdigris, [0, 1.13, 0], [1, 0.35, 1]);
+      part(body, sphere(0.14, 8), C.cwSnow, [0, 1.19, 0], [1, 0.45, 1]);
       part(
         body,
         cylinder(0.1, 0.05, 0.05, 8),
@@ -1981,8 +2004,8 @@ function buildModel(
       // A slim iron lattice tower on a riveted base: a brass belt, a copper
       // gear, a lantern box that glows when it has power, a green copper cone
       // roof with snow. Out: dark glass. No power: grey glass.
-      const lean = Math.atan(0.105 / 0.76);
-      part(body, cylinder(0.12, 0.2, 0.3, 8), C.cwIronDark, [0, 0.06, 0]);
+      const lean = Math.atan(0.125 / 0.76);
+      part(body, cylinder(0.14, 0.3, 0.42, 8), C.cwIronDark, [0, 0.07, 0]);
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           part(
@@ -2002,7 +2025,7 @@ function buildModel(
       ] as const) {
         for (const a of [0, 1]) {
           for (const side of [-1, 1]) {
-            part(body, box(a === 0 ? w : 0.014, 0.014, a === 0 ? 0.014 : w), C.cwIron, [
+            part(body, box(a === 0 ? w : 0.02, 0.02, a === 0 ? 0.02 : w), C.cwIron, [
               a === 0 ? 0 : side * (w / 2),
               y,
               a === 0 ? side * (w / 2) : 0,
@@ -2010,7 +2033,7 @@ function buildModel(
           }
         }
       }
-      part(body, cylinder(0.04, 0.19, 0.19, 10), C.cwBrass, [0, 0.48, 0]);
+      part(body, cylinder(0.05, 0.27, 0.27, 10), C.cwBrass, [0, 0.48, 0]);
       part(
         body,
         CreateTorus(`${name}-gear`, { diameter: 0.12, thickness: 0.035, tessellation: 10 }, scene),
@@ -2071,6 +2094,32 @@ function buildModel(
       }
       markers.add(buildingId);
       part(body, CreateBox(`${name}-box`, { size: 0.5 }, scene), C.plain, [0, 0.25, 0]);
+  }
+  // Clockwork Isle machines (#874 C5a): centre the squat ones on their tile (a conveyor,
+  // a cart or a table must not pull the toy off the middle), then stand them at home scale.
+  const machine = MACHINE_SCALE[buildingId];
+  if (machine !== undefined) {
+    const all = [...body, ...glow];
+    if (MACHINE_CENTRED.has(buildingId)) {
+      let [lo, hi, near, far] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const mesh of all) {
+        mesh.computeWorldMatrix(true);
+        const box = mesh.getBoundingInfo().boundingBox;
+        lo = Math.min(lo, box.minimumWorld.x);
+        hi = Math.max(hi, box.maximumWorld.x);
+        near = Math.min(near, box.minimumWorld.z);
+        far = Math.max(far, box.maximumWorld.z);
+      }
+      for (const mesh of all) {
+        mesh.position.x -= (lo + hi) / 2;
+        mesh.position.z -= (near + far) / 2;
+      }
+    }
+    const by = new Vector3(machine, machine, machine);
+    for (const mesh of all) {
+      mesh.position.multiplyInPlace(by);
+      mesh.scaling.multiplyInPlace(by);
+    }
   }
   // Fitted to its tile (`TILE_FOOTPRINT`): shrunk as a whole, or widened only.
   if (fit !== 1) {
