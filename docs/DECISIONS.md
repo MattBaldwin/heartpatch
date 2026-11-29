@@ -2889,3 +2889,14 @@ Supervisor 63 (`session_01RAEPnFdxK6Sc8nUrK3BMz8`) was started by supervisor 62 
 - **The 4-round limit counts consecutive rounds without APPROVE**, not total rounds. C4 (#939) ran 8 rounds with APPROVEs in between, so it never hit the limit.
 - **short-screens:207 is intermittent, not date-locked:** #929's iphone-webkit 6 passed on Nov 29 on the same base as the red runs.
 - **Lineage reset:** supervisor 64 was depth 7. The owner starts supervisor 65 from a fresh session (§8 step 5).
+
+## Supervisor 65 (2026-11-29)
+
+Supervisor 65 (`session_01RAEPnFj49rV9Ucaa7oLZt8`) was started by the owner from a fresh session at 18:42 UTC (lineage depth 1). Merged: #939 (C4/C4b) and #941 (C5a). Supervisor 64 and all finished lanes are archived.
+
+**Coordinator rulings**
+- **Cosmetic render-check items don't block a merge near a deadline** when the lane is at its context cap. They go into the PR body's follow-ups (#939's wire stub, cable through a post, loose ties) or to a fresh lane (C5c for #941's look items).
+- **C5 split:** plan row C5 ran as three lanes. C5a covered the models and blades (#941). C5b covers the works cards, research sheet and e2e (#942). C5c covers the look pass. All are client-only and not big, so they run on Sonnet per §6.
+- **Clockwork draw-call budget:** `CLOCKWORK_BUDGET` stays 88; a raise to 96 for per-look glow meshes was refused. Machine night glow uses one shared emissive mesh (at most +1).
+- **C5b e2e without a dev research route:** the unpowered badge clearing is covered by unit tests plus an e2e with a stubbed `GET …/home`. The real-server wire-a-Sorter flow waits for a `POST /maps/:id/dev/research` route (follow-up).
+- **Past the context cap but cheap:** a Sonnet lane past ~200k context but well under the cost stop may make small render-check fixes rather than hand off, because a fresh lane's ramp-up costs more. It stops and hands off at $15.
