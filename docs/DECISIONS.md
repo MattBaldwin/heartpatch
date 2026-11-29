@@ -2885,7 +2885,7 @@ Supervisor 63 (`session_01RAEPnFdxK6Sc8nUrK3BMz8`) was started by supervisor 62 
 ## Supervisor 64 (2026-11-29)
 
 **Coordinator rulings**
-- **#925 review limit:** past 4 rounds, the coordinator allowed exactly one more round (round 5) through a fresh lane, 6b-4. If round 5 doesn't APPROVE, escalate to the owner.
+- **#925 review limit:** past 4 rounds, the coordinator allowed exactly one more round (round 5) through a fresh lane, 6b-4. Round 5 failed. **Owner (2026-11-29): one round 6, fix only; if it fails, park #925 until after Wave 1.**
 - **The 4-round limit counts consecutive rounds without APPROVE**, not total rounds. C4 (#939) ran 8 rounds with APPROVEs in between, so it never hit the limit.
 - **short-screens:207 is intermittent, not date-locked:** #929's iphone-webkit 6 passed on Nov 29 on the same base as the red runs.
 - **Lineage reset:** supervisor 64 was depth 7. The owner starts supervisor 65 from a fresh session (§8 step 5).
