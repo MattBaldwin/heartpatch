@@ -91,16 +91,20 @@ describe('Clockwork Isle guide rows (#874 C5a)', () => {
     const sorter = BUILDINGS.find((b) => b.id === 'sorter');
     const beacon = BUILDINGS.find((b) => b.id === 'clockwork-beacon');
     const wrapper = BUILDINGS.find((b) => b.id === 'gift-wrapper');
-    expect(sorter?.eats).toBeDefined();
+    const eatsOf = (b: (typeof BUILDINGS)[number] | undefined) =>
+      b && 'eats' in b ? b.eats : undefined;
+    const radiusOf = (b: (typeof BUILDINGS)[number] | undefined) =>
+      b && 'safeRadius' in b ? b.safeRadius : undefined;
+    expect(eatsOf(sorter)).toBeDefined();
     expect(guideLines(entry('sorter', [], 'clockwork-isle'))).toContain(
-      `Eats ${Object.entries(sorter?.eats ?? {})
+      `Eats ${Object.entries(eatsOf(sorter) ?? {})
         .map(([id, n]) => `${String(n)} ${itemName(id)}`)
         .join(' and ')} each time`,
     );
     expect(guideLines(entry('clockwork-beacon', [], 'clockwork-isle')).join(' ')).toContain(
-      `safe ${String(beacon?.safeRadius)} tile`,
+      `safe ${String(radiusOf(beacon))} tile`,
     );
-    expect(wrapper?.eats).toBeDefined();
+    expect(eatsOf(wrapper)).toBeDefined();
   });
 
   it('tells a kid which machines need a wire', () => {

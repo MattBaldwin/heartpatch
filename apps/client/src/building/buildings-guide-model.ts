@@ -104,7 +104,9 @@ export const GUIDE_TEXT = {
  */
 function clockworkWhy(id: string): string[] | null {
   const def = GAME_DATA.buildings.find((b) => b.id === id);
-  const eats = def?.eats === undefined ? [] : [`Eats ${costWords(def.eats)} each time`];
+  const eatsItems = def && 'eats' in def ? def.eats : undefined;
+  const eats = eatsItems === undefined ? [] : [`Eats ${costWords(eatsItems)} each time`];
+  const radius = def && 'safeRadius' in def ? def.safeRadius : undefined;
   const wire = `Needs a wire to a Windmill ${ELEMENT_GLYPH['spark'] ?? ''}`;
   switch (id) {
     case 'windmill':
@@ -128,9 +130,9 @@ function clockworkWhy(id: string): string[] | null {
     case 'clockwork-beacon':
       return [
         'The Hollow Man keeps his distance from its light',
-        ...(def?.safeRadius === undefined
+        ...(radius === undefined
           ? []
-          : [`Keeps squishies safe ${plural(def.safeRadius, 'tile', 'tiles')} around it`]),
+          : [`Keeps squishies safe ${plural(radius, 'tile', 'tiles')} around it`]),
         wire,
       ];
     case 'gift-wrapper':
