@@ -117,6 +117,11 @@ export interface MapLayerHost {
   readonly mode: () => AmbientMode;
   /** Draws a few frames after a change (`Stage.invalidate`). */
   readonly invalidate: () => void;
+  /**
+   * Tiles a layer draws across whose props should step aside, as they do for
+   * a building (#874: wires and rails). Replaces that layer's last set.
+   */
+  readonly keepClear?: (keys: ReadonlySet<HexKey>) => void;
 }
 
 /** A feature that adds to the map's scene (#21: night lighting and the Hollow Man). */
@@ -536,6 +541,9 @@ export function createMapScreen(options: MapScreenOptions): MapScreen {
       clock: built.terrainClock,
       mode: () => built.ambientMode,
       invalidate: options.invalidate,
+      keepClear: (keys) => {
+        built.setLineTiles(keys);
+      },
     };
     for (const layer of options.layers ?? []) {
       // One layer that fails to attach (a decorative one, say the weather)
