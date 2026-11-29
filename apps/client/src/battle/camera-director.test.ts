@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { squishyParams } from '../procedural/params.js';
 import { ARENA_MOODS, ARENA_STAGE } from './arena-config.js';
 import battleCss from './battle.css?raw';
-import { BATTLE_CAMERA, BOSS_CARDS, FIGHTER, HOMES, TEAM_ARENA } from './battle-config.js';
+import { BATTLE_CAMERA, BOSS_CARDS, CHOREO, FIGHTER, HOMES, TEAM_ARENA } from './battle-config.js';
 import {
   arenaReach,
   battleScale,
@@ -1371,7 +1371,7 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
       }
     });
 
-    it("never sinks the team's feet under the band, frame by frame (a hop, the rise climbing)", () => {
+    it("never sinks the team's feet under the band, frame by frame (a hop, the rise climbing, a knockback)", () => {
       // A notched iPhone with the picker up (the chromium e2e's band): the rise climbs
       // fast and lowers the near feet faster than the picture's gentle slide brings them back.
       const short = {
@@ -1379,6 +1379,8 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
         aspect: 393 / 852,
         safe: { top: 0.142, bottom: 0.8756 },
       };
+      // The e2e's mid-hit tolerance under the band (boss-battle.spec.ts).
+      const tolerance = 0.005;
       for (const step of [1000 / 60, 1000 / 8]) {
         for (const band of [...BANDS, short]) {
           for (const t of FIGHTS) {
@@ -1387,18 +1389,37 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
             const hop = team.map((f, i) => (i === 1 ? { ...f, top: f.top! + 1.6 } : f));
             const flat = new CameraDirector(homes, false, { ...boss, riseMax: 0 });
             const director = new CameraDirector(homes, false, boss);
-            for (let now = 0; now <= 4000; now += step) {
-              const row = now >= 1500 ? hop : team;
+            // A hit's knockback: the whole row steps a knockback's distance towards the camera at once.
+            const cam = director.shot(0, band.aspect, band.safe, fight.fit, face, team).position;
+            const knocked = hop.map((f) => {
+              const dx = cam.x - f.x;
+              const dz = cam.z - f.z;
+              const len = Math.hypot(dx, dz);
+              const d = CHOREO.knockback.distance;
+              return { ...f, x: f.x + (dx / len) * d, z: f.z + (dz / len) * d };
+            });
+            let settled = Number.NaN;
+            for (let now = 0; now <= 6000; now += step) {
+              const row = now >= 4000 ? knocked : now >= 1500 ? hop : team;
               flat.shot(now, band.aspect, band.safe, fight.fit, face, row);
               director.shot(now, band.aspect, band.safe, fight.fit, face, row);
-              // Wherever the feet stand on the band without a rise, they still do with one.
+              if (now < 4000) settled = director.feet;
+              // Wherever the feet stand on the band without a rise, they still do with one,
+              // and a knockback sinks them no further under it than the e2e allows.
               const at = `${t.name}, ${band.name}, ${step.toFixed(0)} ms ${now.toFixed(0)}`;
               if (flat.feet <= band.safe.bottom + 1e-6)
                 expect(director.feet, at).toBeLessThanOrEqual(
-                  band.safe.bottom + boss.feetSlack + 1e-3,
+                  now >= 4000 ? band.safe.bottom + tolerance : band.safe.bottom + 1e-3,
                 );
             }
+            // Settled, a rise leaves the feet room over the band's bottom for that knockback.
+            if (director.rise > 0.5)
+              expect(settled, `${t.name}, ${band.name}`).toBeLessThanOrEqual(
+                band.safe.bottom - Math.min(boss.riseRoom, 0.01) + 1e-3,
+              );
             expect(director.rise).toBeGreaterThanOrEqual(0);
+            // And it settles (a camera still moving draws every frame).
+            expect(director.moving(6000), `${t.name}, ${band.name}`).toBe(false);
           }
         }
       }

@@ -24,9 +24,9 @@ export function cameraFor(boss: boolean): Readonly<BattleCameraConfig> {
 const BOSS_FIGHT_CAMERA: Readonly<BattleCameraConfig> = (() => {
   const { boss, ...base } = BATTLE_CAMERA;
   const { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift } = boss;
-  const { mouthClear, mouthWidth, riseMax, feetSlack, sideKeep } = boss;
+  const { mouthClear, mouthWidth, riseMax, riseRoom, sideKeep } = boss;
   const framing = { pitch, aim, feetY, feetRoom, fitFrom, fitHeight, focusShift };
-  return { ...base, ...framing, mouthClear, mouthWidth, riseMax, feetSlack, sideKeep };
+  return { ...base, ...framing, mouthClear, mouthWidth, riseMax, riseRoom, sideKeep };
 })();
 
 export interface Point3 {
@@ -556,13 +556,18 @@ export class CameraDirector {
     shot.target.y += this.#rise - rose;
     // A rise never sinks the team's feet under the band (#190 PR 6b): it lowers the near feet,
     // so the picture slides with it in the same frame (the slide alone eases back gently, and
-    // a quick rise outran it mid-hit). Where the boss's eyes stop the slide (a short band: a
-    // notched iPhone with the picker up) the rise gives way instead; the mouth may hide for
-    // the beat (DECISIONS, supervisor 59), the feet never go under the card.
+    // a quick rise outran it mid-hit). The settled feet keep `riseRoom` over the band's bottom
+    // (no more than the rise itself took), so a hit's knockback sinks them into that room, not
+    // under the card. Where the boss's eyes stop the slide (a short band: a notched iPhone with
+    // the picker up) the rise gives way instead. That's checked against the furthest the slide
+    // may go, not the eased slide, so the rise doesn't bleed away while the slide catches up.
+    // The mouth may hide for the beat (DECISIONS, supervisor 59); the feet never go under the card.
+    let line = band.bottom;
     if (this.#rise > 0 && seen && !away) {
+      line -= roomOver(shot, team, this.#rise, this.#config.riseRoom);
       // The furthest up the picture may slide: the boss's eyes at the band's top (`floor` below).
       const most = safe.top - screenY(shot, face.x, face.high, face.z);
-      const sink = teamFeet(shot, team) + most - band.bottom - this.#config.feetSlack;
+      const sink = teamFeet(shot, team) + most - line;
       if (sink > 0) {
         const per = feetPerRise(shot, team) - facePerRise(shot, face);
         const back = per > 0 ? Math.min(this.#rise, sink / per) : this.#rise;
@@ -571,6 +576,7 @@ export class CameraDirector {
         this.#riseWant = Math.min(this.#riseWant, this.#rise);
         shot.position.y -= back;
         shot.target.y -= back;
+        line = band.bottom - roomOver(shot, team, this.#rise, this.#config.riseRoom);
       }
     }
     // The slide follows the rise's net change this frame (after any giving way).
@@ -595,9 +601,9 @@ export class CameraDirector {
       // the picker card hid all but the middle friend's head). The picture
       // slides up until the lowest body's front edge is over the band's
       // bottom; the boss's eyes still win (`floor`).
+      // A rise keeps its room over the bottom (`line`, above).
       const feet = teamFeet(shot, team);
-      if (feet > band.bottom)
-        want = Math.max(Math.min(want, band.bottom - feet), away ? -Infinity : floor);
+      if (feet > line) want = Math.max(Math.min(want, line - feet), away ? -Infinity : floor);
     }
     // Snappy when the face rises out of the band (a windup's lift), gentle back.
     const ease = want > this.#drop ? Math.min(1, k * 3) : k;
@@ -742,6 +748,20 @@ function feetPerRise(shot: CameraShot, team: readonly FacePoint[]): number {
     }
   }
   return per;
+}
+
+/**
+ * The room (a fraction of the screen height) a camera risen by `rise` leaves
+ * between the team's settled feet and the band's bottom (#190 PR 6b): `room`,
+ * but never more than the rise itself lowered them, so no rise frames as before.
+ */
+function roomOver(
+  shot: CameraShot,
+  team: readonly FacePoint[],
+  rise: number,
+  room: number,
+): number {
+  return Math.min(room, Math.max(0, rise) * feetPerRise(shot, team));
 }
 
 /** How far (screen height per world unit) the boss's eyes drop on screen as the camera rises. */
