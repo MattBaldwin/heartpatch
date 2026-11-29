@@ -819,7 +819,10 @@ export const CHRISTMAS = {
       y: 0.53,
       lit: '#ffd84d',
       unlit: '#b8a878',
-      /** The lit star's glow (no bloom on phones): rays behind it, this far out, this many, this thin. */
+      /**
+       * The lit star's glow (no bloom on phones): rays behind it, this far out, this many, this thin.
+       * `radius` also sets the tree's top for the label rule (`TREE_TOP`, `treeFits`).
+       */
       burst: { radius: 0.15, rays: 8, width: 0.014, color: '#fff3b8' },
     }, // TUNE
     /** One ornament's radius. */

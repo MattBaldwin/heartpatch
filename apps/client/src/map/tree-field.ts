@@ -233,7 +233,7 @@ function facingMesh(scene: Scene, name: string, positions: number[], indices: nu
  * star, so it shines at map zoom with no bloom or blending (it stays in the
  * tree's one opaque draw call). Both faces, so it reads from any side.
  */
-function burstMesh(scene: Scene): Mesh {
+export function burstMesh(scene: Scene): Mesh {
   const { radius, rays, width } = T.star.burst;
   const positions: number[] = [];
   const indices: number[] = [];
@@ -244,9 +244,14 @@ function burstMesh(scene: Scene): Mesh {
     const r = i % 2 === 0 ? radius : radius * 0.7;
     const [cx, cy] = [Math.cos(a), Math.sin(a)];
     const [px, py] = [-cy * width, cx * width];
-    const base = positions.length / 3;
-    positions.push(px, py, z, -px, -py, z, cx * r, cy * r, z);
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 1);
+    // Each face its own three vertices (front, then back wound the other way),
+    // so each side gets a real normal: shared vertices would sum to zero.
+    for (const back of [false, true]) {
+      const base = positions.length / 3;
+      positions.push(px, py, z, -px, -py, z, cx * r, cy * r, z);
+      if (back) indices.push(base, base + 2, base + 1);
+      else indices.push(base, base + 1, base + 2);
+    }
   }
   return facingMesh(scene, 'patch-tree-burst', positions, indices);
 }

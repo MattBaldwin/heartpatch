@@ -25,6 +25,8 @@ import {
   type MapSceneOptions,
 } from './map-scene.js';
 import { testPatch, testView, testWildIsle, userId, withPatchTree } from './test-view.js';
+import { CAMERA } from '../engine/config.js';
+import { burstMesh } from './tree-field.js';
 import { wildMarkers } from './wild-markers.js';
 
 describe('MapScene', () => {
@@ -535,6 +537,32 @@ describe('MapScene', () => {
         HEX_SIZE * 0.5,
       );
       expect(m?.isVerticesDataPresent('treeGlow')).toBe(true);
+    });
+
+    it("gives every vertex a real normal, the lit star's glow rays included", () => {
+      const { mesh } = build(withPatchTree(testView(1), 12, true));
+      const normals = mesh('patch-tree')?.getVerticesData('normal') ?? [];
+      expect(normals.length).toBeGreaterThan(0);
+      const short: number[] = [];
+      for (let i = 0; i < normals.length; i += 3) {
+        const len = Math.hypot(normals[i] ?? 0, normals[i + 1] ?? 0, normals[i + 2] ?? 0);
+        if (Math.abs(len - 1) > 0.01) short.push(i / 3);
+      }
+      // A zero normal turns to NaN in the shader on iPhone and iPad GPUs.
+      expect(short).toEqual([]);
+      // …and the glow rays' own point straight out of their faces (towards or away from the
+      // camera), not wherever two opposite faces' sum left them.
+      const rays = burstMesh(new Scene(engine)).getVerticesData('normal') ?? [];
+      expect(rays.length).toBeGreaterThan(0);
+      const tilt = CAMERA.pitch * 0.85;
+      const facing = [0, Math.sin(tilt), -Math.cos(tilt)];
+      for (let i = 0; i < rays.length; i += 3) {
+        const dot =
+          (rays[i] ?? 0) * (facing[0] ?? 0) +
+          (rays[i + 1] ?? 0) * (facing[1] ?? 0) +
+          (rays[i + 2] ?? 0) * (facing[2] ?? 0);
+        expect(Math.abs(dot)).toBeCloseTo(1, 2);
+      }
     });
 
     it('grows with live decorations, lights the star when the server says, and glows at night', () => {

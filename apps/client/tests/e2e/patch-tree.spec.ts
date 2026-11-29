@@ -322,6 +322,9 @@ test.describe('the Patch Tree (#37 2d)', () => {
         })
         .toMatchObject({ showing: null, waiting: 0 });
       const tree = (await mapState(page))!.tree!;
+      // The camera hasn't moved: the post's tile sits where it did in the bare frame.
+      expect(Math.abs((tree.tileRect?.x ?? NaN) - (bare.tileRect?.x ?? NaN))).toBeLessThan(2);
+      expect(Math.abs((tree.tileRect?.y ?? NaN) - (bare.tileRect?.y ?? NaN))).toBeLessThan(2);
       // Grown (and the lit star's glow) on the same spot, still over no label.
       expect(tree.rect).not.toBeNull();
       expect(await labelsUnderTree(page, tree.rect!)).toEqual([]);
