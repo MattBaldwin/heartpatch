@@ -40,7 +40,7 @@ for (const [name, viewport, deviceScaleFactor] of devices) {
   const page = await context.newPage();
   for (const [shot, query] of shots) {
     await page.goto(`${base}/island.html?${query}`);
-    await page.waitForFunction(() => window.__islandMap?.ready() === true, null, {
+    await page.waitForFunction('window.__islandMap?.ready() === true', null, {
       timeout: 90_000,
     });
     await page.waitForTimeout(1500);
