@@ -23,6 +23,8 @@ import {
   wireShift,
 } from './line-layout.js';
 import { armYaw } from '../roads/road-layout.js';
+import { LONE_RAIL_OFFSET, WIRE_MERGE, WIRE_SHIFT } from './line-field.js';
+import { LINE_LOOK } from './line-meshes.js';
 
 const ME = userId(1);
 const THEM = userId(2);
@@ -273,14 +275,14 @@ describe('wire and rail layout (#874 C4)', () => {
   });
 
   it('draws a lone rail by a building or node as one track right across the tile, beside it (render-check)', () => {
-    const offset = 0.27;
+    const offset = LONE_RAIL_OFFSET;
     const mid = loneRingedRail(offset);
     expect(Math.hypot(mid.x, mid.z)).toBeCloseTo(offset);
     // Square to side 0's direction, so the track (along sides 0–3) passes beside the middle.
     const yaw = armYaw(0);
     expect(mid.x * Math.cos(yaw) - mid.z * Math.sin(yaw)).toBeCloseTo(0);
-    // Its sleepers (half-length 0.085) clear a middle object out to ~0.18 from the centre.
-    expect(offset - 0.085).toBeGreaterThan(0.18);
+    // Its sleepers clear the middle (a node or post; never a building, which keeps its ring stubs).
+    expect(offset - LINE_LOOK.rail.sleeper.length / 2).toBeGreaterThan(0.18);
     // And it stays inside the hex across its whole length (a pointy-top hex's side is flat out to half the corner radius).
     expect(offset).toBeLessThan(0.65 / 2);
   });
@@ -300,5 +302,26 @@ describe('wire and rail layout (#874 C4)', () => {
     expect(group[2]).not.toBe(group[0]);
     expect(at[group[0] ?? -1]?.x).toBeCloseTo(0.115);
     expect(at[group[2] ?? -1]).toEqual({ x: 1, z: 0 });
+  });
+
+  it('merges in about linear time on a big isle (rule 8: it runs on map updates)', () => {
+    // 1500 posts on a grid, every other one with a crowding partner.
+    const points = Array.from({ length: 1500 }, (_, i) => ({
+      x: Math.floor((i % 50) / 2) * 0.8 + (i % 2) * 0.2,
+      z: Math.floor(i / 50) * 0.6,
+    }));
+    const start = performance.now();
+    const { at, group } = mergePosts(points, WIRE_MERGE);
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(group).toHaveLength(points.length);
+    expect(at.length).toBeLessThan(points.length);
+  });
+
+  it('keeps the shipped wire shift off every rail arm line by the sleepers and the pole', () => {
+    for (let side = 0; side < 6; side++) {
+      const yaw = armYaw(side);
+      const off = Math.abs(WIRE_SHIFT.x * -Math.sin(yaw) - WIRE_SHIFT.z * Math.cos(yaw));
+      expect(off).toBeGreaterThan(LINE_LOOK.rail.sleeper.length / 2 + LINE_LOOK.post.width / 2);
+    }
   });
 });

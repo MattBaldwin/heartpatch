@@ -103,7 +103,8 @@ export class LineField {
     const spanTint: number[] = [];
     const wirePosts: { x: number; z: number; y: number }[] = [];
     const wireSpans: {
-      from: TilePoint;
+      /** Index into `wirePosts` of the post this half-wire starts at. */
+      post: number;
       to: TilePoint;
       y: number;
       tint: readonly [number, number, number];
@@ -164,12 +165,14 @@ export class LineField {
                 };
               }),
             };
+        const first = wirePosts.length;
         for (const post of local.posts) {
           wirePosts.push({ x: centre.x + post.x, z: centre.z + post.z, y });
         }
         for (const span of local.spans) {
+          const at = local.posts.findIndex((p) => p.x === span.from.x && p.z === span.from.z);
           wireSpans.push({
-            from: { x: centre.x + span.from.x, z: centre.z + span.from.z },
+            post: first + Math.max(0, at),
             to: { x: centre.x + span.to.x, z: centre.z + span.to.z },
             y,
             tint,
@@ -179,15 +182,17 @@ export class LineField {
         railCount += 1;
         const list = rails[Math.min(Math.max(piece.level, 1), rails.length) - 1];
         const sides = maskSides(piece.mask);
-        if (piece.ringed && sides.length === 0) {
-          // A lone rail by a building, node or post: one track across, beside it.
+        if (piece.ringed && sides.length === 0 && tile.buildings.length === 0) {
+          // A lone rail by a node or trading post: one track across, beside it.
+          // (A building is too big to pass beside: its ring stubs stay.)
           const mid = loneRingedRail(LONE_RAIL_OFFSET);
           for (const arm of armPlacements([0, 3], false, LINE_RING, HEX_SIZE)) {
             list?.push(armAt(centre.x + mid.x, y, centre.z + mid.z, arm));
           }
         } else {
-          // Ringed: only the joined sides, from the ring (no stub off on its own).
-          const drawn = piece.ringed ? sides : railSides(piece.mask);
+          // Ringed: only the joined sides, from the ring (no stub off on its own);
+          // a lone rail by a building keeps its two ring stubs.
+          const drawn = piece.ringed && sides.length > 0 ? sides : railSides(piece.mask);
           for (const arm of armPlacements(drawn, piece.ringed, LINE_RING, HEX_SIZE)) {
             list?.push(armAt(centre.x, y, centre.z, arm));
           }
@@ -195,27 +200,22 @@ export class LineField {
       }
     }
     // Crowded posts (in a tile or across a side) share one; each half-wire
-    // starts at the post its own start point merged into.
+    // starts at the post its own post merged into. A merged post stands on
+    // its lower tile, so it never floats.
     const merged = mergePosts(wirePosts, WIRE_MERGE);
-    const heights = merged.at.map(() => ({ sum: 0, n: 0 }));
+    const base = merged.at.map(() => Infinity);
     wirePosts.forEach((p, i) => {
-      const h = heights[merged.group[i] ?? -1];
-      if (h) {
-        h.sum += p.y;
-        h.n += 1;
-      }
+      const g = merged.group[i] ?? -1;
+      base[g] = Math.min(base[g] ?? Infinity, p.y);
     });
-    merged.at.forEach((p, gi) => {
-      const h = heights[gi];
-      posts.push(Matrix.Translation(p.x, h && h.n > 0 ? h.sum / h.n : 0, p.z));
-    });
-    const startOf = new Map<string, TilePoint>();
-    wirePosts.forEach((p, i) => {
-      const at = merged.at[merged.group[i] ?? -1];
-      if (at) startOf.set(`${p.x.toFixed(5)},${p.z.toFixed(5)}`, at);
+    merged.at.forEach((p, g) => {
+      posts.push(Matrix.Translation(p.x, base[g] ?? 0, p.z));
     });
     for (const span of wireSpans) {
-      const from = startOf.get(`${span.from.x.toFixed(5)},${span.from.z.toFixed(5)}`) ?? span.from;
+      const from = merged.at[merged.group[span.post] ?? -1];
+      if (!from) continue;
+      // Two posts merged on a shared side leave nothing to hang between them.
+      if (Math.hypot(span.to.x - from.x, span.to.z - from.z) < 1e-4) continue;
       spans.push(between(0, span.y, 0, from, span.to));
       spanTint.push(span.tint[0], span.tint[1], span.tint[2], 1);
     }

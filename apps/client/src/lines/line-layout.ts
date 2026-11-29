@@ -166,49 +166,64 @@ export interface TilePoint {
 }
 
 /**
- * Posts closer than `merge` become one post at their members' middle,
- * nearest pairs first, until none crowd each other (render-check: two posts
- * with a little loop of wire between). `group[i]` is the merged post that
- * point `i` became.
+ * Posts closer than `merge` become one post at their middle (render-check:
+ * two posts with a little loop of wire between). Candidate pairs come from a
+ * spatial hash with `merge`-sized cells, so the cost grows with the number
+ * of posts, not its square (rule 8: this runs on map updates); one pass then
+ * merges pairs nearest first, each post at most once (crowding only ever
+ * comes in pairs: two neighbouring sides, or two tiles across a side).
+ * `group[i]` is the merged post that point `i` became.
  */
 export function mergePosts(
   points: readonly TilePoint[],
   merge: number,
 ): { at: TilePoint[]; group: number[] } {
-  const groups = points.map((p, i) => ({ at: p, members: [i] }));
-  for (;;) {
-    let best: [number, number] | null = null;
-    let bestD = merge;
-    for (let a = 0; a < groups.length; a++) {
-      for (let b = a + 1; b < groups.length; b++) {
-        const ga = groups[a];
-        const gb = groups[b];
-        if (!ga || !gb) continue;
-        const d = Math.hypot(ga.at.x - gb.at.x, ga.at.z - gb.at.z);
-        if (d < bestD) {
-          bestD = d;
-          best = [a, b];
+  const cell = (v: number) => Math.floor(v / merge);
+  const grid = new Map<string, number[]>();
+  points.forEach((p, i) => {
+    const key = `${String(cell(p.x))},${String(cell(p.z))}`;
+    const list = grid.get(key);
+    if (list) list.push(i);
+    else grid.set(key, [i]);
+  });
+  const pairs: { a: number; b: number; d: number }[] = [];
+  points.forEach((p, a) => {
+    const cx = cell(p.x);
+    const cz = cell(p.z);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const b of grid.get(`${String(cx + dx)},${String(cz + dz)}`) ?? []) {
+          if (b <= a) continue;
+          const q = points[b];
+          if (!q) continue;
+          const d = Math.hypot(p.x - q.x, p.z - q.z);
+          if (d < merge) pairs.push({ a, b, d });
         }
       }
     }
-    if (!best) break;
-    const [a, b] = best;
-    const ga = groups[a];
-    const gb = groups[b];
-    if (!ga || !gb) break;
-    const members = [...ga.members, ...gb.members];
-    const at = {
-      x: members.reduce((n, i) => n + (points[i]?.x ?? 0), 0) / members.length,
-      z: members.reduce((n, i) => n + (points[i]?.z ?? 0), 0) / members.length,
-    };
-    groups.splice(b, 1);
-    groups[a] = { at, members };
-  }
-  const group: number[] = [];
-  groups.forEach((g, gi) => {
-    for (const i of g.members) group[i] = gi;
   });
-  return { at: groups.map((g) => g.at), group };
+  pairs.sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b);
+  const partner = new Map<number, number>();
+  for (const { a, b } of pairs) {
+    if (partner.has(a) || partner.has(b)) continue;
+    partner.set(a, b);
+    partner.set(b, a);
+  }
+  const at: TilePoint[] = [];
+  const group: number[] = [];
+  points.forEach((p, i) => {
+    if (group[i] !== undefined) return;
+    const j = partner.get(i);
+    const q = j === undefined ? undefined : points[j];
+    group[i] = at.length;
+    if (j !== undefined && q) {
+      group[j] = at.length;
+      at.push({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 });
+    } else {
+      at.push(p);
+    }
+  });
+  return { at, group };
 }
 
 /** A ringed tile's wires: its posts, and each half-wire from a post to its side. */

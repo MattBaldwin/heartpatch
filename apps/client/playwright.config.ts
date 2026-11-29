@@ -121,6 +121,7 @@ const E2E_GROUPS = [
     'far-hollow-house',
     'heart-coins',
     'layout-overlaps',
+    'lines',
     'long-night',
     'map',
     'next-up',
