@@ -238,7 +238,7 @@ const BOSS_PROFILE = {
    * feet and the band's bottom (#190 PR 6b): past it the rise gives way, so a hit's knockback
    * sinks the feet into this room, not under the card, while the slide brings them back.
    */
-  riseRoom: 0.02, // TUNE: main's no-rise framing keeps about 0.03
+  riseRoom: 0.03, // TUNE: main's no-rise framing keeps about 0.03; 0.02 sank 0.0016 past the e2e's mid-hit 0.005 under load
   /**
    * The camera's rise follows the highest it was asked for over the last one to two of these (ms,
    * #190 PR 6b): longer than any idle's cycle (a Joy hop's 1.3 s, a Sleepy nod's 2.6 s), so standing
@@ -331,7 +331,7 @@ export const BATTLE_CAMERA: BattleCamera = {
   mouthClear: 0,
   mouthWidth: 0.55, // inert here (riseMax 0): only the boss profile's is read
   riseMax: 0,
-  riseRoom: 0.02, // inert here (riseMax 0)
+  riseRoom: 0.03, // inert here (riseMax 0)
   riseHoldMs: 3000, // inert here (riseMax 0)
   /** Off: a push-in closes as far as it asks (only the boss fight keeps the row's width). */
   sideKeep: 0,
