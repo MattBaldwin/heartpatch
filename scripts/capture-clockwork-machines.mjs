@@ -21,7 +21,7 @@ mkdirSync(out, { recursive: true });
 // `dist` is how far the camera stands for the machines shots: the phone is narrow, so it pulls back
 // further to keep both windmills and the Beacon in view.
 const devices = [
-  ['iphone15', { width: 393, height: 852 }, 3, 17, '-9,-2.5'],
+  ['iphone15', { width: 393, height: 852 }, 3, 17, '-8.25,-2.5'],
   ['ipadpro11', { width: 834, height: 1194 }, 2, 12, '-9,-1'],
 ];
 // A wide view, a close-up on the first Keeper's land, and the same at night.
