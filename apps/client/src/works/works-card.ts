@@ -61,7 +61,7 @@ export async function askPortrait(
 export function worksCardLines(card: WorksCard, portrait: HTMLElement): Node[] {
   const fill = el('span', { class: 'resource-meter-fill' });
   fill.style.width = `${String(card.percent)}%`;
-  const asleep = card.state === 'paused' || card.state === 'napping';
+  const asleep = card.state === 'paused' || card.state === 'napping' || card.state === 'unpowered';
   const meter = el(
     'div',
     {
@@ -79,18 +79,34 @@ export function worksCardLines(card: WorksCard, portrait: HTMLElement): Node[] {
   const line =
     card.state === 'short'
       ? el('p', { class: 'works-need', 'data-testid': 'tile-works-need' }, card.line)
-      : el(
-          'p',
-          {
-            class: `home-card-note works-line${asleep ? ' resource-line-asleep' : ''}${card.state === 'full' ? ' resource-line-full' : ''}`,
-            'data-testid': 'tile-works-note',
-            'data-state': card.state,
-          },
-          card.line,
-        );
+      : card.state === 'unpowered'
+        ? el(
+            'div',
+            { class: 'works-need works-unpowered', 'data-testid': 'tile-works-unpowered' },
+            card.line,
+            ...(card.hint ? [el('span', { class: 'works-unpowered-hint' }, card.hint)] : []),
+          )
+        : el(
+            'p',
+            {
+              class: `home-card-note works-line${asleep ? ' resource-line-asleep' : ''}${card.state === 'full' ? ' resource-line-full' : ''}`,
+              'data-testid': 'tile-works-note',
+              'data-state': card.state,
+            },
+            card.line,
+          );
   return [
     el('div', { class: 'works-top' }, portrait, line),
     meter,
+    ...(card.wind
+      ? [
+          el(
+            'p',
+            { class: 'works-weather works-weather-wind', 'data-testid': 'tile-works-wind' },
+            card.wind.text,
+          ),
+        ]
+      : []),
     ...(card.chip
       ? [
           el(
@@ -105,7 +121,7 @@ export function worksCardLines(card: WorksCard, portrait: HTMLElement): Node[] {
       : []),
     el(
       'p',
-      { class: 'resource-facts' },
+      { class: `resource-facts${card.owesUpkeep ? '' : ' works-facts-stacked'}` },
       ...(card.next ? [el('span', { 'data-testid': 'tile-works-next' }, card.next)] : []),
       el('span', { 'data-testid': 'tile-works-upkeep' }, card.upkeep),
     ),
@@ -125,5 +141,37 @@ export function worksPlainLines(description: string, portrait: HTMLElement): Nod
         description,
       ),
     ),
+  ];
+}
+
+/** The Research Bench's, Rail Depot's or Beacon's lines: its picture, what it does, and a badge if it waits for a wire. */
+export function clockworkPlainLines(
+  lines: readonly string[],
+  portrait: HTMLElement,
+  unpowered: readonly string[],
+): Node[] {
+  const [first, ...rest] = lines;
+  return [
+    el(
+      'div',
+      { class: 'works-top' },
+      portrait,
+      el(
+        'p',
+        { class: 'home-card-note works-line', 'data-testid': 'tile-works-note' },
+        first ?? '',
+      ),
+    ),
+    ...rest.map((t) => el('p', { class: 'home-card-note', 'data-testid': 'tile-works-extra' }, t)),
+    ...(unpowered[0]
+      ? [
+          el(
+            'div',
+            { class: 'works-need works-unpowered', 'data-testid': 'tile-works-unpowered' },
+            unpowered[0],
+            ...(unpowered[1] ? [el('span', { class: 'works-unpowered-hint' }, unpowered[1])] : []),
+          ),
+        ]
+      : []),
   ];
 }

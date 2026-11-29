@@ -71,7 +71,8 @@ const card = (cards: ReturnType<typeof worksBuildCards>, id: string) =>
 
 describe('Wild Isle works Build cards (#621 W1-10)', () => {
   it('lists the six works, the canal, both shelters and the vane, never the travel kinds', () => {
-    expect(WORKS_BUILDINGS.map((b) => b.id).sort()).toEqual(
+    const wild = WORKS_BUILDINGS.filter((b) => b.patchTypes?.includes('wild-isle') === true);
+    expect(wild.map((b) => b.id).sort()).toEqual(
       [
         'canal',
         'fishing-pier',
@@ -84,6 +85,15 @@ describe('Wild Isle works Build cards (#621 W1-10)', () => {
         'watermill',
         'weather-vane',
       ].sort(),
+    );
+  });
+
+  it('adds the Clockwork Isle machines, and leaves the seasonal Gift Wrapper for December', () => {
+    const clockwork = WORKS_BUILDINGS.filter(
+      (b) => b.patchTypes?.includes('clockwork-isle') === true,
+    );
+    expect(clockwork.map((b) => b.id).sort()).toEqual(
+      ['clockwork-beacon', 'rail-depot', 'research-bench', 'sorter', 'windmill'].sort(),
     );
   });
 
@@ -164,6 +174,49 @@ describe('Wild Isle works Build cards (#621 W1-10)', () => {
       expect.objectContaining({ id: 'river-well', name: 'Water Well', icon: '💧' }),
     );
     expect(worksEffect(well)).toMatch(/^💧 \d+ Water an hour, all by itself$/);
+  });
+
+  it('a Clockwork Isle offers its machines, hides a one-a-home card once mine stands, and the server judges research', () => {
+    const view = (tiles: PublicTile[]): MapView => ({
+      ...base,
+      map: { ...base.map, patchType: 'clockwork-isle' },
+      tiles: [HOME, ...tiles],
+    });
+    const cards = worksBuildCards(HOME, view([]), ME);
+    for (const id of ['windmill', 'sorter', 'research-bench', 'rail-depot', 'clockwork-beacon']) {
+      expect(card(cards, id), id).toBeDefined();
+      expect(card(cards, id)?.blocked, id).toBeNull();
+    }
+    // Wild Isle water works never show on a Clockwork Isle's sheet by mistake of the patch type.
+    expect(card(cards, 'sorter')?.hint).toBe('Needs Sorting research first. 🔬');
+    expect(card(cards, 'windmill')?.hint).toBeUndefined();
+    expect(card(cards, 'windmill')?.effect).toMatch(/Spark/);
+    const stood = plain(5, 5, {
+      ownerUserId: ME,
+      buildings: [
+        { ...(template.buildings[0] ?? ({} as PublicBuilding)), buildingId: 'research-bench' },
+      ],
+    });
+    const later = worksBuildCards(HOME, view([stood]), ME);
+    expect(card(later, 'research-bench')).toBeUndefined();
+    expect(card(later, 'windmill')).toBeDefined();
+    // A Wild Isle never lists them.
+    expect(card(worksBuildCards(HOME, viewWith({}), ME), 'windmill')).toBeUndefined();
+  });
+
+  it('keeps every Clockwork card line short and kind (style guide)', () => {
+    const clock: MapView = {
+      ...base,
+      map: { ...base.map, patchType: 'clockwork-isle' },
+      tiles: [HOME],
+    };
+    for (const c of worksBuildCards(HOME, clock, ME)) {
+      for (const line of [c.name, c.effect, c.hint ?? ''].filter((l) => l !== '')) {
+        expect(line.length, line).toBeLessThanOrEqual(80);
+        expect(findAvoidedWords(line), line).toEqual([]);
+      }
+    }
+    expect(findAvoidedWords(WORKS_TEXT.needsResearch('Sorting'))).toEqual([]);
   });
 
   it('keeps every card line short and kind (style guide)', () => {

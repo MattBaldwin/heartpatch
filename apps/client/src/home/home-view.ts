@@ -60,6 +60,17 @@ export function buildingIcon(buildingId: string): string {
       return '🎯';
     case 'crafting-factory':
       return '🏭';
+    // Clockwork Isle machines (#874 C5b).
+    case 'windmill':
+      return '🌬️';
+    case 'sorter':
+      return '⚙️';
+    case 'rail-depot':
+      return '🚂';
+    case 'research-bench':
+      return '🔧';
+    case 'clockwork-beacon':
+      return '🗼';
     // Christmas (#37 2a).
     case 'twinkle-lights':
       return '💡';

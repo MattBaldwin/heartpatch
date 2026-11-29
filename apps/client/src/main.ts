@@ -20,6 +20,7 @@ import { createStrandedCard } from './land/stranded-card.js';
 import { createStrandedLayer } from './roads/stranded-layer.js';
 import { createRoads } from './roads/roads-screen.js';
 import { createLines } from './lines/lines-screen.js';
+import { createResearch } from './research/research-sheet.js';
 import { createWindLayer } from './map/wind-layer.js';
 import { HollowLayer } from './hollow/hollow-layer.js';
 import { createExploreScreen } from './explore/explore-screen.js';
@@ -705,6 +706,12 @@ const lines = createLines({
     if (view) postFlags.update?.(view);
   },
 });
+// My Research Bench's sheet on a Clockwork Isle (#874 C5b).
+const research = createResearch({
+  root: document.body,
+  mapId: () => maps.view?.map.id ?? null,
+  now: () => inventory.gameNow(),
+});
 // A Clockwork Isle's wind (#874): soft arrows over the land, tinted by strength.
 const windLayer = createWindLayer();
 // Trading posts' flags and rings on the map (#269), for whoever is signed in.
@@ -993,6 +1000,15 @@ const home = createHomeScreen({
   onOpenFactory: () => {
     void inventory.refresh().then(() => {
       inventory.openFactory();
+    });
+  },
+  // My Research Bench's tile card (#874 C5b): its sheet; a claim or a start moves the bag and home.
+  onOpenBench: (bench, refresh) => {
+    // The sheet replaces the tile card, as other sheets do.
+    maps.deselect();
+    research.open(bench, () => {
+      void inventory.refresh();
+      refresh();
     });
   },
   // A resource building's card (#601 PR 7): Collect is a settle (owner
