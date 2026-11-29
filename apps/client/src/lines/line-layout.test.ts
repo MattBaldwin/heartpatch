@@ -35,7 +35,7 @@ import {
   WIRE_MERGE,
   WIRE_SHIFT,
 } from './line-field.js';
-import { HEX_SIZE } from '../map/map-config.js';
+import { HEX_SIZE, TILE_FILL } from '../map/map-config.js';
 import { LINE_LOOK } from './line-meshes.js';
 
 const ME = userId(1);
@@ -286,7 +286,7 @@ describe('wire and rail layout (#874 C4)', () => {
     expect(lone.spans).toEqual([]);
   });
 
-  it('draws a lone rail by a building or node as one track right across the tile, beside it (render-check)', () => {
+  it('draws a lone rail by a node or post as one track right across the tile, beside it (render-check)', () => {
     const offset = LONE_RAIL_OFFSET;
     const mid = loneRingedRail(offset);
     expect(Math.hypot(mid.x, mid.z)).toBeCloseTo(offset);
@@ -343,7 +343,8 @@ describe('wire and rail layout (#874 C4)', () => {
   /** A tile's wire posts for a mask, as the field stands them (shipped constants). */
   const postsFor = (mask: number, ringed: boolean): readonly TilePoint[] =>
     ringed
-      ? ringedWires(sidesOf(mask), WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE).posts
+      ? ringedWires(sidesOf(mask), WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE, POST_RAIL_CLEAR)
+          .posts
       : [WIRE_SHIFT];
   const sidesOf = (mask: number) => [0, 1, 2, 3, 4, 5].filter((i) => (mask & (1 << i)) !== 0);
   /** Rail arm segments, as the field lays them from `at`. */
@@ -410,5 +411,38 @@ describe('wire and rail layout (#874 C4)', () => {
         expect(gap(posts, segs)).toBeGreaterThanOrEqual(POST_RAIL_CLEAR - 1e-9);
       }
     });
+  });
+
+  it('stands every ringed post, cross bar and all, on its drawn tile (render-check round 4)', () => {
+    // A pointy-top hex's drawn inradius; the bar may turn any way, so keep its half-length in.
+    const inradius = sideDistance(HEX_SIZE) * TILE_FILL;
+    const dirs = [0, 1, 2, 3, 4, 5].map((i) => armYaw(i));
+    for (let wire = 0; wire < 64; wire++) {
+      for (const p of postsFor(wire, true)) {
+        const reach = Math.max(...dirs.map((y) => p.x * Math.cos(y) - p.z * Math.sin(y)));
+        expect(reach + LINE_LOOK.post.bar / 2).toBeLessThanOrEqual(inradius);
+      }
+    }
+  });
+
+  it('leaves no two posts crowding once merged, even a post merged from two sides', () => {
+    // A ringed tile wired on sides 0 and 1, and ringed neighbours across both
+    // (review round 10: the first merge's post crowds both neighbours').
+    const posts: TilePoint[] = [...postsFor(0b11, true)];
+    for (const side of [0, 1]) {
+      const c = hexToWorld(HEX_DIRECTIONS[side] ?? { q: 0, r: 0 }, HEX_SIZE);
+      const back = (side + 3) % 6;
+      for (const p of postsFor(1 << back, true)) posts.push({ x: p.x + c.x, z: p.z + c.z });
+    }
+    for (const merge of [WIRE_MERGE, WIRE_MERGE * 1.2]) {
+      const { at } = mergePosts(posts, merge);
+      for (let i = 0; i < at.length; i++) {
+        for (let j = i + 1; j < at.length; j++) {
+          const a = at[i];
+          const b = at[j];
+          if (a && b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(merge);
+        }
+      }
+    }
   });
 });

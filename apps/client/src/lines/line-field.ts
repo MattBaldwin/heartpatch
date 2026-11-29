@@ -162,7 +162,7 @@ export class LineField {
         // Posts and half-wires are gathered in world space and drawn after
         // the loop, so crowded posts merge even across a shared side.
         const local = piece.ringed
-          ? ringedWires(sides, WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE)
+          ? ringedWires(sides, WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE, POST_RAIL_CLEAR)
           : {
               posts: [WIRE_SHIFT],
               spans: sides.map((side) => {
@@ -223,11 +223,31 @@ export class LineField {
     // Each lone rail takes the first track beside its middle that keeps clear
     // of every post on its tile or next door; with none (a wire joined on
     // four or more sides), its two ring stubs, which the posts stand beside.
+    // Posts are binned by `reach`-sized cells, so each lone rail looks at
+    // the 3×3 cells round it, not every post on the isle (rule 8).
     const reach = SIDE * 2 + POST_RAIL_CLEAR;
+    const cellOf = (v: number) => Math.floor(v / reach);
+    const bins = new Map<string, TilePoint[]>();
+    if (loneRails.length > 0) {
+      for (const p of merged.at) {
+        const key = `${String(cellOf(p.x))},${String(cellOf(p.z))}`;
+        const bin = bins.get(key);
+        if (bin) bin.push(p);
+        else bins.set(key, [p]);
+      }
+    }
     for (const rail of loneRails) {
-      const near = merged.at
-        .filter((p) => Math.hypot(p.x - rail.x, p.z - rail.z) < reach)
-        .map((p) => ({ x: p.x - rail.x, z: p.z - rail.z }));
+      const near: TilePoint[] = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const bin = bins.get(`${String(cellOf(rail.x) + dx)},${String(cellOf(rail.z) + dz)}`);
+          for (const p of bin ?? []) {
+            if (Math.hypot(p.x - rail.x, p.z - rail.z) < reach) {
+              near.push({ x: p.x - rail.x, z: p.z - rail.z });
+            }
+          }
+        }
+      }
       const track = loneRailTrack(near, LONE_RAIL_OFFSET, POST_RAIL_CLEAR, HEX_SIZE);
       const axis = track?.axis ?? 0;
       const at = track?.mid ?? { x: 0, z: 0 };

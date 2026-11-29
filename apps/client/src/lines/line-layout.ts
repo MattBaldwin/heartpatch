@@ -134,7 +134,10 @@ export interface WireArm {
  * Unringed, it starts at the tile's shifted middle, which puts it parallel
  * to its arm with length `(side − along) / side`. Ringed (`hasMiddle`), it
  * starts at its own post on the tile's ring, shifted sideways only, so the
- * post never leaves its tile or crowds the middle.
+ * post never leaves its tile or crowds the middle. A ringed post stands at
+ * most `sideways` off its arm's line (render-check round 4: sides 2 and 5
+ * would otherwise put its cross bar over the gap between tiles); its
+ * half-wire still ends at the shared point.
  */
 export function wireArm(
   side: number,
@@ -142,6 +145,7 @@ export function wireArm(
   ringed: boolean,
   ring: number,
   size: number,
+  sideways = Infinity,
 ): WireArm {
   const yaw = armYaw(side);
   const dx = Math.cos(yaw);
@@ -152,9 +156,13 @@ export function wireArm(
     return { x: shift.x, z: shift.z, length: full > 0 ? (full - along) / full : 0 };
   }
   const from = full * ring;
+  const sx = shift.x - along * dx;
+  const sz = shift.z - along * dz;
+  const off = Math.hypot(sx, sz);
+  const k = off > sideways ? sideways / off : 1;
   return {
-    x: from * dx + (shift.x - along * dx),
-    z: from * dz + (shift.z - along * dz),
+    x: from * dx + sx * k,
+    z: from * dz + sz * k,
     length: full > 0 ? (full - from) / full : 0,
   };
 }
@@ -169,12 +177,28 @@ export interface TilePoint {
  * Posts closer than `merge` become one post at their middle (render-check:
  * two posts with a little loop of wire between). Candidate pairs come from a
  * spatial hash with `merge`-sized cells, so the cost grows with the number
- * of posts, not its square (rule 8: this runs on map updates); one pass then
- * merges pairs nearest first, each post at most once (crowding only ever
- * comes in pairs: two neighbouring sides, or two tiles across a side).
+ * of posts, not its square (rule 8: this runs on map updates); each pass
+ * merges pairs nearest first, each post at most once, and passes repeat
+ * until no two posts crowd (a post merged from two sides can still crowd a
+ * neighbour's; each pass at least halves what merges, so it ends quickly).
  * `group[i]` is the merged post that point `i` became.
  */
 export function mergePosts(
+  points: readonly TilePoint[],
+  merge: number,
+): { at: TilePoint[]; group: number[] } {
+  let at: TilePoint[] = [...points];
+  let group = points.map((_, i) => i);
+  for (;;) {
+    const next = mergeOnce(at, merge);
+    if (next.at.length === at.length) return { at, group };
+    group = group.map((g) => next.group[g] ?? g);
+    at = next.at;
+  }
+}
+
+/** One pass of `mergePosts`: pairs closer than `merge`, nearest first, each post at most once. */
+function mergeOnce(
   points: readonly TilePoint[],
   merge: number,
 ): { at: TilePoint[]; group: number[] } {
@@ -245,15 +269,18 @@ export function ringedWires(
   ring: number,
   size: number,
   merge: number,
+  sideways = Infinity,
 ): RingedWires {
   const full = sideDistance(size);
   const arms = (sides.length > 0 ? sides : [0]).map((side) => {
-    const arm = wireArm(side, shift, true, ring, size);
+    const arm = wireArm(side, shift, true, ring, size, sideways);
+    // Its half-wire ends at the shared point (the unclamped arm's end).
+    const end = wireArm(side, shift, true, ring, size);
     const yaw = armYaw(side);
     const d = { x: Math.cos(yaw), z: -Math.sin(yaw) };
     return {
       post: { x: arm.x, z: arm.z },
-      to: { x: arm.x + d.x * arm.length * full, z: arm.z + d.z * arm.length * full },
+      to: { x: end.x + d.x * end.length * full, z: end.z + d.z * end.length * full },
     };
   });
   const merged = mergePosts(
