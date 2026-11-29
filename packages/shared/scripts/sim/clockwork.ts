@@ -682,7 +682,7 @@ export function renderClockwork(
     '',
     `A works cycle runs at \`JOB_RULES.work.cyclePercent\` (${String(JOB_RULES.work.cyclePercent)} %) like every works building, so a level-1 Windmill at wind 2 makes ${String(windmillPerDay(1, 2) / 24)} an hour, not the 4 the row's comment says.`,
     '',
-    '## Proposed upkeep (Wave 1 sets none)',
+    '## Proposed upkeep (for Wave 2; the owner keeps Wave 1 upkeep-free, G5 2026-11-29)',
     '',
     `A day's output at sell price, less what it eats (fed every cycle), at wind 2; upkeep at ${String(config.upkeepShare.min)}–${String(config.upkeepShare.max)} % of it (owner decision 2026-10-22). Proposals only; no data changed.`,
     '',
