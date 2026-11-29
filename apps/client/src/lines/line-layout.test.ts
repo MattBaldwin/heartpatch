@@ -15,7 +15,10 @@ import {
   linePieces,
   railSides,
   sideDistance,
+  hasMiddle,
+  wireShift,
 } from './line-layout.js';
+import { armYaw } from '../roads/road-layout.js';
 
 const ME = userId(1);
 const THEM = userId(2);
@@ -153,5 +156,26 @@ describe('wire and rail layout (#874 C4)', () => {
     const [ringed] = armPlacements([2], true, 0.5, 1);
     expect(ringed?.from).toBeCloseTo(full * 0.5);
     expect(ringed?.length).toBeCloseTo(0.5);
+  });
+
+  it('goes round a resource node or a trading post too, not only a building (render-check)', () => {
+    const bare = { buildings: [], nodeResource: null, post: null };
+    expect(hasMiddle(bare)).toBe(false);
+    expect(hasMiddle({ ...bare, nodeResource: 'stone' })).toBe(true);
+    expect(hasMiddle({ ...bare, post: { name: 'Mossy Mailbox' } } as never)).toBe(true);
+    expect(hasMiddle({ ...bare, buildings: [building('windmill')] })).toBe(true);
+  });
+
+  it('shifts wires towards a hex corner, off every rail arm line', () => {
+    const shift = wireShift(0.2);
+    expect(Math.hypot(shift.x, shift.z)).toBeCloseTo(0.2);
+    for (let side = 0; side < 6; side++) {
+      const yaw = armYaw(side);
+      // Distance from the shifted post to the arm's line through the middle.
+      const dx = Math.cos(yaw);
+      const dz = -Math.sin(yaw);
+      const off = Math.abs(shift.x * dz - shift.z * dx);
+      expect(off).toBeGreaterThanOrEqual(0.099);
+    }
   });
 });

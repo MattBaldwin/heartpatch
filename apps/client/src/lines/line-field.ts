@@ -14,7 +14,13 @@ import {
 import { HEX_SIZE } from '../map/map-config.js';
 import { DOME, meshFrom, setInstances, topOf, vinyl } from '../map/map-scene.js';
 import { maskSides } from '../roads/road-layout.js';
-import { armPlacements, linePieces, railSides, type ArmPlacement } from './line-layout.js';
+import {
+  armPlacements,
+  linePieces,
+  railSides,
+  wireShift,
+  type ArmPlacement,
+} from './line-layout.js';
 import { postArrays, RAIL_METAL, railArmArrays, spanArrays, WIRE_TINT } from './line-meshes.js';
 
 // Wires and rails on a Clockwork Isle's map (#874 C4, mockup M2): every
@@ -28,6 +34,8 @@ import { postArrays, RAIL_METAL, railArmArrays, spanArrays, WIRE_TINT } from './
 const LIFT = DOME + 0.006; // TUNE: a hair above the tile's domed top (under the roads' LIFT)
 /** On a tile with a building, posts and rails start this far out (a share of the way to the side). TUNE */
 export const LINE_RING = 0.8;
+/** Wires stand this far to one side of a tile's middle line (world units), clear of a rail's sleepers. TUNE */
+export const WIRE_SHIFT = wireShift(0.2);
 
 /** What the field draws now (the dev hook and tests). */
 export interface LineFieldStats {
@@ -96,8 +104,11 @@ export class LineField {
     for (const piece of linePieces(lines, tiles)) {
       const tile = tiles.get(hexKey(piece));
       if (!tile) continue;
-      const p = hexToWorld(piece, HEX_SIZE);
+      const centre = hexToWorld(piece, HEX_SIZE);
       const y = topOf(tile) + LIFT;
+      // Wires shift off the middle line, so a post never stands on a rail.
+      const p =
+        piece.kind === 'wire' ? { x: centre.x + WIRE_SHIFT.x, z: centre.z + WIRE_SHIFT.z } : centre;
       if (piece.kind === 'wire') {
         wires += 1;
         if (piece.lit) litWires += 1;

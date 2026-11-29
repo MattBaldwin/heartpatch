@@ -27,7 +27,10 @@ export interface LinePiece {
   readonly mask: number;
   /** Wires: joined to one of its owner's Windmills (the server's view). Rails: false. */
   readonly lit: boolean;
-  /** A building stands in the tile's middle, so the line keeps to a ring round it. */
+  /**
+   * Something stands in the tile's middle (a building, a resource node such
+   * as a home's boulder, a trading post), so the line keeps to a ring round it.
+   */
   readonly ringed: boolean;
 }
 
@@ -88,10 +91,29 @@ export function linePieces(
         level: line.level,
         mask: neighbourMask(line, joins),
         lit: line.kind === 'wire' && line.powered === true,
-        ringed: tile.buildings.length > 0,
+        ringed: hasMiddle(tile),
       },
     ];
   });
+}
+
+/** Does something stand in this tile's middle that a line must go round? */
+export function hasMiddle(tile: Pick<PublicTile, 'buildings' | 'nodeResource' | 'post'>): boolean {
+  return tile.buildings.length > 0 || tile.nodeResource !== null || tile.post !== null;
+}
+
+/**
+ * The world offset (x, z) every wire is drawn at: `distance` towards a hex
+ * corner, a direction no rail arm ever runs along, so a wire post never
+ * stands on a rail's line. The same offset on every tile, so two tiles'
+ * half-wires still meet at their shared side.
+ */
+export function wireShift(distance: number): { x: number; z: number } {
+  const a = armYaw(0);
+  const b = armYaw(1);
+  // Halfway between two neighbouring sides' directions (Babylon yaw: +x → (cos, −sin)).
+  const mid = Math.atan2(-Math.sin(a) - Math.sin(b), Math.cos(a) + Math.cos(b));
+  return { x: Math.cos(mid) * distance, z: Math.sin(mid) * distance };
 }
 
 /**
