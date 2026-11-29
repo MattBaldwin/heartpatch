@@ -2881,3 +2881,11 @@ Supervisor 63 (`session_01RAEPnFdxK6Sc8nUrK3BMz8`) was started by supervisor 62 
 - **Render captures:** Chromium-only captures are accepted, because the WebKit download is blocked in cloud containers. Chromium shows safe-area insets of 0, so each client PR's "How to test on iPhone" carries the notch and home-bar check.
 - **C4, far view:** the island fit, the sky band and the cyan rim are the shared map camera and island look (identical on Wild Isle, verified). C4 keeps them unchanged, and a map-lane follow-up fixes them for every isle.
 - **#929, night haze:** it's main's night grade, not the PR's (measured against a no-tree baseline). It's a follow-up.
+
+## Supervisor 64 (2026-11-29)
+
+**Coordinator rulings**
+- **#925 review limit:** past 4 rounds, the coordinator allowed exactly one more round (round 5) through a fresh lane, 6b-4. If round 5 doesn't APPROVE, escalate to the owner.
+- **The 4-round limit counts consecutive rounds without APPROVE**, not total rounds. C4 (#939) ran 8 rounds with APPROVEs in between, so it never hit the limit.
+- **short-screens:207 is intermittent, not date-locked:** #929's iphone-webkit 6 passed on Nov 29 on the same base as the red runs.
+- **Lineage reset:** supervisor 64 was depth 7. The owner starts supervisor 65 from a fresh session (§8 step 5).
