@@ -1581,7 +1581,7 @@ describe.skipIf(!url)('buildings (needs DATABASE_URL)', () => {
       const mine = (await home(server, kid, mapId)).buildings.find((b) => b.id === bench.id);
       expect(mine?.research).toEqual({ nodeId: 'sorting', readyAt: readyAt.toISOString() });
       // The map view every member sees never carries it.
-      const shown = (await view(server, friend, mapId)).tiles.flatMap((t) => t.buildings ?? []);
+      const shown = (await view(server, friend, mapId)).tiles.flatMap((t) => t.buildings);
       const theirs = shown.find((b) => b.id === bench.id);
       expect(theirs).toBeDefined();
       expect(theirs).not.toHaveProperty('research');
