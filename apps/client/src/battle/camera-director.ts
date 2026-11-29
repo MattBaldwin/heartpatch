@@ -559,7 +559,6 @@ export class CameraDirector {
     // a quick rise outran it mid-hit). Where the boss's eyes stop the slide (a short band: a
     // notched iPhone with the picker up) the rise gives way instead; the mouth may hide for
     // the beat (DECISIONS, supervisor 59), the feet never go under the card.
-    if (this.#rise !== rose) this.#drop -= (this.#rise - rose) * feetPerRise(shot, team);
     if (this.#rise > 0 && seen && !away) {
       // The furthest up the picture may slide: the boss's eyes at the band's top (`floor` below).
       const most = safe.top - screenY(shot, face.x, face.high, face.z);
@@ -568,10 +567,14 @@ export class CameraDirector {
         const per = feetPerRise(shot, team) - facePerRise(shot, face);
         const back = per > 0 ? Math.min(this.#rise, sink / per) : this.#rise;
         this.#rise -= back;
+        // Settled where it gave way: `clearRise` asks again next frame.
+        this.#riseWant = Math.min(this.#riseWant, this.#rise);
         shot.position.y -= back;
         shot.target.y -= back;
       }
     }
+    // The slide follows the rise's net change this frame (after any giving way).
+    if (this.#rise !== rose) this.#drop -= (this.#rise - rose) * feetPerRise(shot, team);
     if (face && seen) {
       high = screenY(shot, face.x, face.high, face.z);
       low = screenY(shot, face.x, face.low, face.z);

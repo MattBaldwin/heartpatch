@@ -1404,6 +1404,21 @@ describe('the boss camera: a low hero shot (#190 PR 2)', () => {
       }
     });
 
+    it('settles with the eyes in the band where the rise gives way (a short iPad band)', () => {
+      const band = { name: 'iPad short', aspect: 820 / 1180, safe: { top: 0.2, bottom: 0.6 } };
+      for (const t of FIGHTS) {
+        const face = { ...bossFace(lowest, t.bossHeight), w: 0.8 };
+        const team = withTops(t.friends);
+        const director = new CameraDirector(homes, false, boss);
+        let shot = settle(director, band, face, team);
+        for (let now = 3000; now <= 6000; now += 1000 / 60)
+          shot = director.shot(now, band.aspect, band.safe, fight.fit, face, team);
+        const high = project(shot, band.aspect, { x: face.x, y: face.high, z: face.z }).y;
+        expect(high, t.name).toBeGreaterThanOrEqual(band.safe.top - 5e-3);
+        expect(director.moving(6000), t.name).toBe(false);
+      }
+    });
+
     it("counts a tuft, ears or horns over the head in a friend's top (topSpan)", () => {
       const tops = GAME_DATA.species.map((sp) => ({
         id: sp.id,
