@@ -76,8 +76,8 @@ export function treeSpot(post: Hex, size: number): { x: number; z: number } {
   return { x: c.x + T.offset.x, z: c.z + T.offset.z };
 }
 
-/** The tree's highest point (the star's tip), model units. */
-export const TREE_TOP = T.star.y + T.star.radius;
+/** The tree's highest point (the lit star's glow, or its tip), model units. */
+export const TREE_TOP = T.star.y + Math.max(T.star.radius, T.star.burst.radius);
 
 /** The tree's widest reach from its foot (the bottom tier, or the tub), model units. */
 export const TREE_REACH = Math.max(T.tub.radius, ...T.tiers.map((t) => t.radius));
@@ -95,7 +95,7 @@ export function treeFits(pitch: number, tileRadius: number, margin = 0.1): boole
   const up = (y: number, z: number) => y * Math.cos(pitch) + z * Math.sin(pitch);
   const back = up(0, tileRadius);
   const front = up(0, -tileRadius);
-  const top = up(TREE_TOP, T.offset.z + T.star.radius);
+  const top = up(TREE_TOP, T.offset.z + Math.max(T.star.radius, T.star.burst.radius));
   const under = top <= back - (back - front) * margin;
   // Pointy-top: the tile spans ±cos 30° of its radius across.
   const half = tileRadius * Math.cos(Math.PI / 6);

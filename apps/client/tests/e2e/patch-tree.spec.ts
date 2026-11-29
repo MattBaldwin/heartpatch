@@ -62,7 +62,7 @@ interface Tree {
  * warmth with one patch-mate, the night as `night`, and the stats with that
  * patch-mate on them. Returns the post's index once the view has been asked for.
  */
-async function stubTree(page: Page, tree: Tree, night: boolean) {
+async function stubTree(page: Page, tree: Tree | null, night: boolean) {
   const seen: { postIndex: number | null } = { postIndex: null };
   await page.route('**/api/v1/maps/*/view', async (route) => {
     const res = await route.fetch();
@@ -86,7 +86,7 @@ async function stubTree(page: Page, tree: Tree, night: boolean) {
       seen.postIndex = post.index;
       view.christmas = {
         presentWaiting: false,
-        tree: { postIndex: post.index, ...tree },
+        ...(tree ? { tree: { postIndex: post.index, ...tree } } : {}),
         warmth: [{ userId: MATE, warmth: 3 }],
       };
     }
@@ -171,6 +171,8 @@ const shots = process.env['HP_TREE_SHOTS'];
 async function shoot(page: Page, name: string): Promise<void> {
   if (!shots) return;
   mkdirSync(shots, { recursive: true });
+  // The dev build's server pill and stats badge (dev only, never shipped) stay out of the frames.
+  await page.addStyleTag({ content: '.dev-status { display: none !important; }' });
   // Let the flags and marks settle on their spots first (they follow the frame).
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(shots, `${test.info().project.name}-${name}.png`) });
@@ -269,6 +271,71 @@ test.describe('the Patch Tree (#37 2d)', () => {
     await expect(beat).toHaveText('The star on the Patch Tree is lit! ⭐', { timeout: 15_000 });
     // No refetch for either.
     expect(views.length).toBe(asked);
+    await page.context().close();
+  });
+
+  test('grows from bare to lit on one patch at night, the camera still, over no label', async ({
+    browser,
+  }) => {
+    const page = await newPlayer(browser, uniqueName('grow'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const tap = await tapSocket(page);
+    await stubTree(page, { ornaments: 0, starLit: false }, true);
+    // Through the tap, with the tier pinned (dev `?tier=`), so the frames stay sharp.
+    await page.goto('/?tier=high');
+    await openPatch(page, 'Grow Patch');
+    const bare = await treeOnScreen(page);
+    expect(bare).toMatchObject({ ornaments: 0, starLit: false, lit: true });
+    await shoot(page, 'grow-0');
+    const map = (await mapState(page))!;
+    let seq = map.viewSeq;
+    for (const [total, lit] of [
+      [6, false],
+      [12, true],
+    ] as const) {
+      expect(tap.socket).not.toBeNull();
+      tap.socket!.send(
+        JSON.stringify({
+          v: 1,
+          type: 'tree.decorated',
+          mapId: map.id,
+          seq: ++seq,
+          at: new Date().toISOString(),
+          data: {
+            postIndex: bare.postIndex,
+            fromUserId: MATE,
+            toUserId: MATE,
+            source: 'gift',
+            added: 1,
+            ornaments: total,
+            starLit: lit,
+          },
+        }),
+      );
+      await expect
+        .poll(async () => (await mapState(page))?.tree, { timeout: 15_000 })
+        .toMatchObject({ ornaments: total, starLit: lit, lit: true });
+      // Its line has come and gone, so the frame shows the map, not the note.
+      await expect(page.getByTestId('patch-line')).toBeHidden({ timeout: 20_000 });
+      const tree = (await mapState(page))!.tree!;
+      // Grown (and the lit star's glow) on the same spot, still over no label.
+      expect(tree.rect).not.toBeNull();
+      expect(await labelsUnderTree(page, tree.rect!)).toEqual([]);
+      await shoot(page, `grow-${String(total)}`);
+    }
+    await page.context().close();
+  });
+
+  test('draws nothing at the post before the tree is planted, by night', async ({ browser }) => {
+    const page = await newPlayer(browser, uniqueName('bare'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stubTree(page, null, true);
+    await page.goto('/?tier=high');
+    await openPatch(page, 'Tree Patch');
+    await expect.poll(async () => (await mapState(page))?.id ?? null).not.toBeNull();
+    expect((await mapState(page))?.tree ?? null).toBeNull();
+    // The same post and framing as the tree's frames: the night's own look, for comparison.
+    await shoot(page, 'night-none');
     await page.context().close();
   });
 

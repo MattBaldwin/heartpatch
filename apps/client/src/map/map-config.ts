@@ -813,9 +813,17 @@ export const CHRISTMAS = {
     /** Two greens, so the tiers read apart. sRGB. */
     greens: ['#1f6e3a', '#2f8a4c'], // TUNE
     /** The star on top: its outer radius, how thick, its middle's height. */
-    star: { radius: 0.075, depth: 0.026, y: 0.53, lit: '#ffd84d', unlit: '#b8a878' }, // TUNE
+    star: {
+      radius: 0.075,
+      depth: 0.026,
+      y: 0.53,
+      lit: '#ffd84d',
+      unlit: '#b8a878',
+      /** The lit star's glow (no bloom on phones): rays behind it, this far out, this many, this thin. */
+      burst: { radius: 0.15, rays: 8, width: 0.014, color: '#fff3b8' },
+    }, // TUNE
     /** One ornament's radius. */
-    ornamentRadius: 0.03, // TUNE
+    ornamentRadius: 0.036, // TUNE: big enough that 0 and 6 read apart at map zoom
     /**
      * Most ornaments drawn: the star's count fills the tree, and a few more
      * after it squeeze in; past this the tree looks the same (the count

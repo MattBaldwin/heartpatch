@@ -200,8 +200,15 @@ function starMesh(scene: Scene): Mesh {
     positions.push(x0, y0, -half, x1, y1, -half, x1, y1, half, x0, y0, half);
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
-  // Tipped back to face the map camera (it looks down at `CAMERA.pitch`), so it
-  // shows its face, not its edge.
+  return facingMesh(scene, 'patch-tree-star', positions, indices);
+}
+
+/**
+ * A mesh from flat parts drawn in the xy plane (facing −z), tipped back to
+ * face the map camera (it looks down at `CAMERA.pitch`), so it shows its
+ * face, not its edge.
+ */
+function facingMesh(scene: Scene, name: string, positions: number[], indices: number[]): Mesh {
   const tilt = CAMERA.pitch * 0.85; // TUNE
   for (let i = 0; i < positions.length; i += 3) {
     const y = positions[i + 1] ?? 0;
@@ -216,9 +223,32 @@ function starMesh(scene: Scene): Mesh {
   data.indices = indices;
   data.normals = normals;
   data.uvs = new Array<number>((positions.length / 3) * 2).fill(0);
-  const mesh = new Mesh('patch-tree-star', scene);
+  const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
   return mesh;
+}
+
+/**
+ * The lit star's glow: thin rays fanning out behind it, as bright as the
+ * star, so it shines at map zoom with no bloom or blending (it stays in the
+ * tree's one opaque draw call). Both faces, so it reads from any side.
+ */
+function burstMesh(scene: Scene): Mesh {
+  const { radius, rays, width } = T.star.burst;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const z = T.star.depth; // just behind the star
+  for (let i = 0; i < rays; i++) {
+    const a = Math.PI / 2 + (i * 2 * Math.PI) / rays + Math.PI / rays;
+    // A long ray, then a short one between each pair, for a twinkly burst.
+    const r = i % 2 === 0 ? radius : radius * 0.7;
+    const [cx, cy] = [Math.cos(a), Math.sin(a)];
+    const [px, py] = [-cy * width, cx * width];
+    const base = positions.length / 3;
+    positions.push(px, py, z, -px, -py, z, cx * r, cy * r, z);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 1);
+  }
+  return facingMesh(scene, 'patch-tree-burst', positions, indices);
 }
 
 /** The tree's parts, its foot at the origin, before they're merged into one mesh. */
@@ -265,6 +295,11 @@ function treeParts(scene: Scene, ornaments: readonly Ornament[], starLit: boolea
   const star = starMesh(scene);
   star.position.y = T.star.y;
   add(star, starLit ? T.star.lit : T.star.unlit, 2);
+  if (starLit) {
+    const burst = burstMesh(scene);
+    burst.position.y = T.star.y;
+    add(burst, T.star.burst.color, 2);
+  }
   return parts;
 }
 

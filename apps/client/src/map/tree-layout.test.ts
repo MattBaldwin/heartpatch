@@ -45,7 +45,7 @@ describe('the Patch Tree layout (#37 2d)', () => {
     }
     // A few already reach the top and the bottom thirds.
     const six = ornamentLayout(6).map((o) => o.y);
-    const span = TREE_TOP - T.tiers[0].y;
+    const span = T.star.y + T.star.radius - T.tiers[0].y;
     expect(Math.max(...six) - Math.min(...six)).toBeGreaterThan(span * 0.4);
   });
 
@@ -58,6 +58,8 @@ describe('the Patch Tree layout (#37 2d)', () => {
   });
 
   it('never reaches the top of its tile on screen (the post flag) nor its top-right corner (#37 M0)', () => {
+    // The lit star's glow counts as the tree's top, so the label check covers it.
+    expect(TREE_TOP).toBeGreaterThanOrEqual(T.star.y + T.star.burst.radius);
     expect(treeFits(CAMERA.pitch, TILE_RADIUS)).toBe(true);
     // The check bites: on a tile a third the size it wouldn't fit.
     expect(treeFits(CAMERA.pitch, TILE_RADIUS * 0.3)).toBe(false);
