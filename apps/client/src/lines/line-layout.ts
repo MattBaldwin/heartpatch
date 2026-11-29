@@ -159,6 +159,113 @@ export function wireArm(
   };
 }
 
+/** A point on a tile, relative to its middle. */
+export interface TilePoint {
+  readonly x: number;
+  readonly z: number;
+}
+
+/**
+ * Posts closer than `merge` become one post at their members' middle,
+ * nearest pairs first, until none crowd each other (render-check: two posts
+ * with a little loop of wire between). `group[i]` is the merged post that
+ * point `i` became.
+ */
+export function mergePosts(
+  points: readonly TilePoint[],
+  merge: number,
+): { at: TilePoint[]; group: number[] } {
+  const groups = points.map((p, i) => ({ at: p, members: [i] }));
+  for (;;) {
+    let best: [number, number] | null = null;
+    let bestD = merge;
+    for (let a = 0; a < groups.length; a++) {
+      for (let b = a + 1; b < groups.length; b++) {
+        const ga = groups[a];
+        const gb = groups[b];
+        if (!ga || !gb) continue;
+        const d = Math.hypot(ga.at.x - gb.at.x, ga.at.z - gb.at.z);
+        if (d < bestD) {
+          bestD = d;
+          best = [a, b];
+        }
+      }
+    }
+    if (!best) break;
+    const [a, b] = best;
+    const ga = groups[a];
+    const gb = groups[b];
+    if (!ga || !gb) break;
+    const members = [...ga.members, ...gb.members];
+    const at = {
+      x: members.reduce((n, i) => n + (points[i]?.x ?? 0), 0) / members.length,
+      z: members.reduce((n, i) => n + (points[i]?.z ?? 0), 0) / members.length,
+    };
+    groups.splice(b, 1);
+    groups[a] = { at, members };
+  }
+  const group: number[] = [];
+  groups.forEach((g, gi) => {
+    for (const i of g.members) group[i] = gi;
+  });
+  return { at: groups.map((g) => g.at), group };
+}
+
+/** A ringed tile's wires: its posts, and each half-wire from a post to its side. */
+export interface RingedWires {
+  readonly posts: readonly TilePoint[];
+  readonly spans: readonly { readonly from: TilePoint; readonly to: TilePoint }[];
+}
+
+/**
+ * A ringed tile's wire posts and half-wires (render-check): each arm's post
+ * on the ring (`wireArm`), but posts closer than `merge` become one post at
+ * their middle, so two never crowd each other with a little loop of wire
+ * between. Every half-wire still ends where its neighbour's does. A lone
+ * wire is one post on side 0's ring.
+ */
+export function ringedWires(
+  sides: readonly number[],
+  shift: TilePoint,
+  ring: number,
+  size: number,
+  merge: number,
+): RingedWires {
+  const full = sideDistance(size);
+  const arms = (sides.length > 0 ? sides : [0]).map((side) => {
+    const arm = wireArm(side, shift, true, ring, size);
+    const yaw = armYaw(side);
+    const d = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+    return {
+      post: { x: arm.x, z: arm.z },
+      to: { x: arm.x + d.x * arm.length * full, z: arm.z + d.z * arm.length * full },
+    };
+  });
+  const merged = mergePosts(
+    arms.map((a) => a.post),
+    merge,
+  );
+  return {
+    posts: merged.at,
+    spans:
+      sides.length === 0
+        ? []
+        : arms.map((a, i) => ({ from: merged.at[merged.group[i] ?? -1] ?? a.post, to: a.to })),
+  };
+}
+
+/**
+ * A lone rail on a ringed tile (render-check): one straight track right
+ * across the tile along sides 0–3, set `offset` to one side of the middle so
+ * it passes beside the building, node or post instead of two stubs at the
+ * tile's edges. Returns the track's middle (relative to the tile's middle).
+ */
+export function loneRingedRail(offset: number): TilePoint {
+  const yaw = armYaw(0);
+  // Square to side 0's direction (Babylon yaw: +x → (cos, −sin)).
+  return { x: Math.sin(yaw) * offset, z: Math.cos(yaw) * offset };
+}
+
 /**
  * The sides a rail draws arms to: its joined sides, and a lone rail or a
  * rail's end runs straight on through the opposite side, so every rail reads

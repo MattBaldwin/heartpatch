@@ -17,6 +17,9 @@ import {
   sideDistance,
   hasMiddle,
   wireArm,
+  ringedWires,
+  mergePosts,
+  loneRingedRail,
   wireShift,
 } from './line-layout.js';
 import { armYaw } from '../roads/road-layout.js';
@@ -221,5 +224,81 @@ describe('wire and rail layout (#874 C4)', () => {
         expect(theirs.z).toBeCloseTo(meet.z);
       }
     }
+  });
+
+  it('merges crowded ringed wire posts, and every half-wire still meets its neighbour (render-check)', () => {
+    const size = 0.65;
+    const ring = 0.8;
+    const shift = wireShift(0.24);
+    const merge = 0.3;
+    const full = sideDistance(size);
+    const subsets = [
+      [0, 1],
+      [0, 1, 2],
+      [3, 4],
+      [0, 1, 2, 3, 4, 5],
+      [2, 5],
+    ];
+    for (const sides of subsets) {
+      const { posts, spans } = ringedWires(sides, shift, ring, size, merge);
+      // No two posts crowd each other.
+      for (let a = 0; a < posts.length; a++) {
+        for (let b = a + 1; b < posts.length; b++) {
+          const pa = posts[a];
+          const pb = posts[b];
+          if (!pa || !pb) continue;
+          expect(Math.hypot(pa.x - pb.x, pa.z - pb.z)).toBeGreaterThanOrEqual(merge);
+        }
+      }
+      // Sides 0 and 1 sit 0.24 apart on their own, so they share a post.
+      if (sides.includes(0) && sides.includes(1)) expect(posts.length).toBeLessThan(sides.length);
+      // Every half-wire starts at a post and ends at the meeting point an unringed neighbour uses.
+      expect(spans).toHaveLength(sides.length);
+      sides.forEach((side, i) => {
+        const span = spans[i];
+        if (!span) throw new Error('no span');
+        expect(posts.some((p) => p.x === span.from.x && p.z === span.from.z)).toBe(true);
+        const open = wireArm(side, shift, false, ring, size);
+        const yaw = armYaw(side);
+        expect(span.to.x).toBeCloseTo(open.x + Math.cos(yaw) * open.length * full);
+        expect(span.to.z).toBeCloseTo(open.z - Math.sin(yaw) * open.length * full);
+        // Every post stays inside its hex.
+        expect(Math.hypot(span.from.x, span.from.z)).toBeLessThan(full);
+      });
+    }
+    // A lone wire: one post, no wire.
+    const lone = ringedWires([], shift, ring, size, merge);
+    expect(lone.posts).toHaveLength(1);
+    expect(lone.spans).toEqual([]);
+  });
+
+  it('draws a lone rail by a building or node as one track right across the tile, beside it (render-check)', () => {
+    const offset = 0.27;
+    const mid = loneRingedRail(offset);
+    expect(Math.hypot(mid.x, mid.z)).toBeCloseTo(offset);
+    // Square to side 0's direction, so the track (along sides 0–3) passes beside the middle.
+    const yaw = armYaw(0);
+    expect(mid.x * Math.cos(yaw) - mid.z * Math.sin(yaw)).toBeCloseTo(0);
+    // Its sleepers (half-length 0.085) clear a middle object out to ~0.18 from the centre.
+    expect(offset - 0.085).toBeGreaterThan(0.18);
+    // And it stays inside the hex across its whole length (a pointy-top hex's side is flat out to half the corner radius).
+    expect(offset).toBeLessThan(0.65 / 2);
+  });
+
+  it('merges posts that crowd each other, even across a shared side, and leaves the rest', () => {
+    // Two ringed tiles' posts beside their shared side sit ~0.23 apart.
+    const { at, group } = mergePosts(
+      [
+        { x: 0, z: 0 },
+        { x: 0.23, z: 0 },
+        { x: 1, z: 0 },
+      ],
+      0.3,
+    );
+    expect(at).toHaveLength(2);
+    expect(group[0]).toBe(group[1]);
+    expect(group[2]).not.toBe(group[0]);
+    expect(at[group[0] ?? -1]?.x).toBeCloseTo(0.115);
+    expect(at[group[2] ?? -1]).toEqual({ x: 1, z: 0 });
   });
 });

@@ -17,12 +17,23 @@ import { armYaw, maskSides } from '../roads/road-layout.js';
 import {
   armPlacements,
   linePieces,
+  loneRingedRail,
+  mergePosts,
   railSides,
+  ringedWires,
   wireArm,
+  type TilePoint,
   wireShift,
   type ArmPlacement,
 } from './line-layout.js';
-import { postArrays, RAIL_METAL, railArmArrays, spanArrays, WIRE_TINT } from './line-meshes.js';
+import {
+  postArrays,
+  RAIL_METAL,
+  railArmArrays,
+  SIDE,
+  spanArrays,
+  WIRE_TINT,
+} from './line-meshes.js';
 
 // Wires and rails on a Clockwork Isle's map (#874 C4, mockup M2): every
 // wire post on the isle is one thin-instanced mesh, every half-wire another
@@ -36,7 +47,11 @@ const LIFT = DOME + 0.006; // TUNE: a hair above the tile's domed top (under the
 /** On a tile with a building, posts and rails start this far out (a share of the way to the side). TUNE */
 export const LINE_RING = 0.8;
 /** Wires stand this far to one side of a tile's middle line (world units), clear of a rail's sleepers. TUNE */
-export const WIRE_SHIFT = wireShift(0.24);
+export const WIRE_SHIFT = wireShift(0.27);
+/** Ringed wire posts closer than this (world units) share one post. TUNE */
+export const WIRE_MERGE = 0.3;
+/** A lone rail by something in a tile's middle runs this far to one side of it. TUNE */
+export const LONE_RAIL_OFFSET = 0.27;
 
 /** What the field draws now (the dev hook and tests). */
 export interface LineFieldStats {
@@ -86,6 +101,13 @@ export class LineField {
     const posts: Matrix[] = [];
     const spans: Matrix[] = [];
     const spanTint: number[] = [];
+    const wirePosts: { x: number; z: number; y: number }[] = [];
+    const wireSpans: {
+      from: TilePoint;
+      to: TilePoint;
+      y: number;
+      tint: readonly [number, number, number];
+    }[] = [];
     const rails: Matrix[][] = RAIL_METAL.map(() => []);
     let wires = 0;
     let litWires = 0;
@@ -102,6 +124,17 @@ export class LineField {
         new Vector3(x + ox, y, z + oz),
       );
     };
+    /** A half-wire from one point to another on a tile (relative to its middle). */
+    const between = (x: number, y: number, z: number, from: TilePoint, to: TilePoint): Matrix => {
+      const vx = to.x - from.x;
+      const vz = to.z - from.z;
+      Quaternion.RotationYawPitchRollToRef(Math.atan2(-vz, vx), 0, 0, turn);
+      return Matrix.Compose(
+        new Vector3(Math.hypot(vx, vz) / SIDE, 1, 1),
+        turn.clone(),
+        new Vector3(x + from.x, y, z + from.z),
+      );
+    };
     for (const piece of linePieces(lines, tiles)) {
       const tile = tiles.get(hexKey(piece));
       if (!tile) continue;
@@ -113,26 +146,78 @@ export class LineField {
         if (piece.lit) litWires += 1;
         const tint = piece.lit ? WIRE_TINT.lit : WIRE_TINT.dark;
         const sides = maskSides(piece.mask);
-        // Unringed: one post in the shifted middle. Ringed (round a building,
-        // node or post): one post per arm on the tile's ring (a lone wire: one).
-        if (!piece.ringed)
-          posts.push(Matrix.Translation(centre.x + WIRE_SHIFT.x, y, centre.z + WIRE_SHIFT.z));
-        for (const side of sides.length > 0 ? sides : piece.ringed ? [0] : []) {
-          const arm = wireArm(side, WIRE_SHIFT, piece.ringed, LINE_RING, HEX_SIZE);
-          const x = centre.x + arm.x;
-          const z = centre.z + arm.z;
-          if (piece.ringed) posts.push(Matrix.Translation(x, y, z));
-          if (sides.length === 0) continue;
-          spans.push(armAt(x, y, z, { side, yaw: armYaw(side), from: 0, length: arm.length }));
-          spanTint.push(tint[0], tint[1], tint[2], 1);
+        // Posts and half-wires are gathered in world space and drawn after
+        // the loop, so crowded posts merge even across a shared side.
+        const local = piece.ringed
+          ? ringedWires(sides, WIRE_SHIFT, LINE_RING, HEX_SIZE, WIRE_MERGE)
+          : {
+              posts: [WIRE_SHIFT],
+              spans: sides.map((side) => {
+                const arm = wireArm(side, WIRE_SHIFT, false, LINE_RING, HEX_SIZE);
+                const yaw = armYaw(side);
+                return {
+                  from: WIRE_SHIFT,
+                  to: {
+                    x: arm.x + Math.cos(yaw) * arm.length * SIDE,
+                    z: arm.z - Math.sin(yaw) * arm.length * SIDE,
+                  },
+                };
+              }),
+            };
+        for (const post of local.posts) {
+          wirePosts.push({ x: centre.x + post.x, z: centre.z + post.z, y });
+        }
+        for (const span of local.spans) {
+          wireSpans.push({
+            from: { x: centre.x + span.from.x, z: centre.z + span.from.z },
+            to: { x: centre.x + span.to.x, z: centre.z + span.to.z },
+            y,
+            tint,
+          });
         }
       } else {
         railCount += 1;
         const list = rails[Math.min(Math.max(piece.level, 1), rails.length) - 1];
-        for (const arm of armPlacements(railSides(piece.mask), piece.ringed, LINE_RING, HEX_SIZE)) {
-          list?.push(armAt(centre.x, y, centre.z, arm));
+        const sides = maskSides(piece.mask);
+        if (piece.ringed && sides.length === 0) {
+          // A lone rail by a building, node or post: one track across, beside it.
+          const mid = loneRingedRail(LONE_RAIL_OFFSET);
+          for (const arm of armPlacements([0, 3], false, LINE_RING, HEX_SIZE)) {
+            list?.push(armAt(centre.x + mid.x, y, centre.z + mid.z, arm));
+          }
+        } else {
+          // Ringed: only the joined sides, from the ring (no stub off on its own).
+          const drawn = piece.ringed ? sides : railSides(piece.mask);
+          for (const arm of armPlacements(drawn, piece.ringed, LINE_RING, HEX_SIZE)) {
+            list?.push(armAt(centre.x, y, centre.z, arm));
+          }
         }
       }
+    }
+    // Crowded posts (in a tile or across a side) share one; each half-wire
+    // starts at the post its own start point merged into.
+    const merged = mergePosts(wirePosts, WIRE_MERGE);
+    const heights = merged.at.map(() => ({ sum: 0, n: 0 }));
+    wirePosts.forEach((p, i) => {
+      const h = heights[merged.group[i] ?? -1];
+      if (h) {
+        h.sum += p.y;
+        h.n += 1;
+      }
+    });
+    merged.at.forEach((p, gi) => {
+      const h = heights[gi];
+      posts.push(Matrix.Translation(p.x, h && h.n > 0 ? h.sum / h.n : 0, p.z));
+    });
+    const startOf = new Map<string, TilePoint>();
+    wirePosts.forEach((p, i) => {
+      const at = merged.at[merged.group[i] ?? -1];
+      if (at) startOf.set(`${p.x.toFixed(5)},${p.z.toFixed(5)}`, at);
+    });
+    for (const span of wireSpans) {
+      const from = startOf.get(`${span.from.x.toFixed(5)},${span.from.z.toFixed(5)}`) ?? span.from;
+      spans.push(between(0, span.y, 0, from, span.to));
+      spanTint.push(span.tint[0], span.tint[1], span.tint[2], 1);
     }
     setInstances(this.posts, posts, true);
     setInstances(this.spans, spans, true);
