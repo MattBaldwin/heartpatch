@@ -87,3 +87,10 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+/* A machine with no upkeep: the next batch and "Free to run" sit on their own lines. */
+.works-facts-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -1004,6 +1004,8 @@ const home = createHomeScreen({
   },
   // My Research Bench's tile card (#874 C5b): its sheet; a claim or a start moves the bag and home.
   onOpenBench: (bench, refresh) => {
+    // The sheet replaces the tile card, as other sheets do.
+    maps.deselect();
     research.open(bench, () => {
       void inventory.refresh();
       refresh();

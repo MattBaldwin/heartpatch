@@ -24,7 +24,7 @@ export const RESEARCH_SHEET_TEXT = {
   sub: 'Tinker up new blueprints!',
   close: 'Close the Research Bench',
   /** The top card while a node is going. */
-  goingTitle: (name: string) => `Tinkering: ${name}`,
+  goingTitle: (name: string) => name,
   start: 'Start tinkering',
   starting: 'Starting…',
   /** The node cards' states. */
@@ -35,7 +35,7 @@ export const RESEARCH_SHEET_TEXT = {
   takes: (wait: string) => `Takes ${wait}`,
   gives: (n: number) => `📜 ${String(n)} ${n === 1 ? 'blueprint' : 'blueprints'}`,
   empty: 'Everything here is learned. More ideas are coming!',
-  started: (name: string) => `Tinkering ${name}! Come back soon.`,
+  started: (name: string) => `Tinkering away on ${name}! Come back soon.`,
   done: RESEARCH_TEXT.done,
   going: RESEARCH_TEXT.going,
 } as const;

@@ -12,7 +12,7 @@
   flex-direction: column;
   box-sizing: border-box;
   max-height: calc(100dvh - env(safe-area-inset-top) - 56px);
-  padding: 20px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px)
+  padding: 20px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 28px)
     calc(env(safe-area-inset-left) + 16px);
   border-radius: 26px 26px 0 0;
   background: #fff8fb;

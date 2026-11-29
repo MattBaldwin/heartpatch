@@ -121,7 +121,7 @@ export function worksCardLines(card: WorksCard, portrait: HTMLElement): Node[] {
       : []),
     el(
       'p',
-      { class: 'resource-facts' },
+      { class: `resource-facts${card.owesUpkeep ? '' : ' works-facts-stacked'}` },
       ...(card.next ? [el('span', { 'data-testid': 'tile-works-next' }, card.next)] : []),
       el('span', { 'data-testid': 'tile-works-upkeep' }, card.upkeep),
     ),
