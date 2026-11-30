@@ -89,7 +89,9 @@ test('makes a fresh Clockwork Isle, sees the wind, and wires a Windmill to a Sor
   await lobby.getByRole('button', { name: 'Make it!' }).tap();
   await expect(lobby.getByTestId('lobby-clockwork-chip')).toHaveText('⚙️ Clockwork Isle');
   const maps = await api<{ maps: { id: string; name: string }[] }>(page, 'GET', '/maps');
-  const mapId = maps.body.maps.find((m) => m.name === 'Spark Cove')!.id;
+  const made = maps.body.maps.find((m) => m.name === 'Spark Cove');
+  expect(made, 'the new patch in my list').toBeDefined();
+  const mapId = made!.id;
 
   // Two homesteads (never next to each other, so the Sorter starts dark), the
   // Sorting research, the Parts, Timber and Stone to build and wire, and the

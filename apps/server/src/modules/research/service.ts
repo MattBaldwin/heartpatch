@@ -306,6 +306,8 @@ export function createResearchService(options: ResearchServiceOptions): Research
       return result;
     },
 
+    // No event and no publish, as `devGrant`: a phone already on the map
+    // sees the node known at its next research read.
     devKnow: async (user, mapId, nodeId) => {
       const owner = { mapId, userId: user.id };
       const at = now();
