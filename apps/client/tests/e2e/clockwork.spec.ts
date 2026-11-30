@@ -92,7 +92,8 @@ test('makes a fresh Clockwork Isle, sees the wind, and wires a Windmill to a Sor
   const mapId = maps.body.maps.find((m) => m.name === 'Spark Cove')!.id;
 
   // Two homesteads (never next to each other, so the Sorter starts dark), the
-  // Sorting research, and the Parts, Timber and Stone to build and wire.
+  // Sorting research, the Parts, Timber and Stone to build and wire, and the
+  // Spark Jars and Greens a running Sorter eats.
   const homestead = async () => {
     const res = await api<Hex>(page, 'POST', `/maps/${mapId}/dev/homestead`);
     expect(res.status).toBe(201);
@@ -106,7 +107,7 @@ test('makes a fresh Clockwork Isle, sees the wind, and wires a Windmill to a Sor
   expect(
     (
       await api(page, 'POST', `/maps/${mapId}/dev/items`, {
-        items: { timber: 60, stone: 30, parts: 40, blueprints: 2, greens: 10 },
+        items: { timber: 60, stone: 30, parts: 40, blueprints: 2, spark: 4, greens: 10 },
       })
     ).status,
   ).toBe(201);
@@ -179,11 +180,12 @@ test('makes a fresh Clockwork Isle, sees the wind, and wires a Windmill to a Sor
   expect(wires).toHaveLength(path.length);
   await expect.poll(async () => (await linesDebug(page))?.drawn?.litWires).toBe(path.length);
 
-  // The Sorter runs now: the server says so, and its card drops the badge.
+  // The Sorter runs now: the server says so, and its card drops the badge
+  // and says what it turns into what.
   await expect.poll(async () => (await sorter())?.unpowered).toBeUndefined();
   await selectTile(page, millAt);
   await selectTile(page, sorterAt);
-  await expect(page.getByTestId('tile-works-note')).toBeVisible();
+  await expect(page.getByTestId('tile-works-note')).toContainText('Turns');
   await expect(page.getByTestId('tile-works-unpowered')).toHaveCount(0);
   await page.context().close();
 });
