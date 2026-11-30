@@ -88,7 +88,7 @@ export const researchRoutes =
             body: DevResearchRequestSchema,
             response: { 201: ResearchViewSchema },
           },
-          preHandler: [requireAuth, rateLimit('research')],
+          preHandler: [requireAuth, rateLimit('dev')],
         },
         async (request, reply) => {
           const research = await service.devKnow(
