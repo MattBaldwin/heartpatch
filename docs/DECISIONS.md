@@ -2900,3 +2900,13 @@ Supervisor 65 (`session_01RAEPnFj49rV9Ucaa7oLZt8`) was started by the owner from
 - **Clockwork draw-call budget:** `CLOCKWORK_BUDGET` stays 88; a raise to 96 for per-look glow meshes was refused. Machine night glow uses one shared emissive mesh (at most +1).
 - **C5b e2e without a dev research route:** the unpowered badge clearing is covered by unit tests plus an e2e with a stubbed `GET …/home`. The real-server wire-a-Sorter flow waits for a `POST /maps/:id/dev/research` route (follow-up).
 - **Past the context cap but cheap:** a Sonnet lane past ~200k context but well under the cost stop may make small render-check fixes rather than hand off, because a fresh lane's ramp-up costs more. It stops and hands off at $15.
+
+## Supervisor 66 (2026-11-29/30)
+
+Supervisor 66 (`session_01RAEPnD9J6D4DSSaTCYfQCi`) was started by supervisor 65 at 22:23 UTC on Nov 29 (lineage depth 2). Merged: #943 (supervisor 65 docs), #942 (C5b), #944 (C5c), #945 (C7). Supervisor 65 and lanes C5b, C5c and C7 are archived.
+
+**Coordinator rulings**
+- **What's new waits for the public switch:** a feature behind a `testers` switch adds no `changes/` entry, because What's new is not gated and every player would see a "Try it" they can't do. The entry ships with the `on` flip, the same way as mini bosses. #945 keeps the Clockwork Isle text in its PR body for that flip PR.
+- **Dev routes share one rate-limit bucket:** every `/dev/...` route uses `rateLimit('dev')` and is registered only under `HP_DEV_SQUISHY_GRANTS`, as `dev/items` is. #945's `dev/research` follows this.
+- **Capture-script-only commits after an APPROVE** (renaming files to carry the tier, reframing) need no extra reviewer round. Any game-code commit still does (Supervisor 63 ruling).
+- **Capture tier in the file name:** render-checks fail a capture set whose tier appears only in a README. The tier goes in each file name (`-high`) or in an overlay.
