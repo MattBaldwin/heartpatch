@@ -63,6 +63,12 @@ export interface ResearchService {
   ) => Promise<ResearchResponse>;
   /** Claims my ready job: the node is known, its Blueprints in my bag. */
   claim: (user: PublicUser, mapId: string) => Promise<ResearchResponse>;
+  /**
+   * Dev and test only (`HP_DEV_SQUISHY_GRANTS`): marks a node known now,
+   * with no bench, cost, wait or Blueprints, so an e2e run can build what it
+   * gates. Unknown nodes and other patch types answer `NOT_FOUND`.
+   */
+  devKnow: (user: PublicUser, mapId: string, nodeId: string) => Promise<ResearchView>;
 }
 
 export interface ResearchServiceOptions {
@@ -298,6 +304,20 @@ export function createResearchService(options: ResearchServiceOptions): Research
       });
       published(mapId);
       return result;
+    },
+
+    // No event and no publish, as `devGrant`: a phone already on the map
+    // sees the node known at its next research read.
+    devKnow: async (user, mapId, nodeId) => {
+      const owner = { mapId, userId: user.id };
+      const at = now();
+      return store.transaction(async (repo, tx) => {
+        await requireMember(tx, user, mapId);
+        const tree = await treeOf(tx, mapId);
+        if (!nodeIn(tree, nodeId)) throw new AppError('NOT_FOUND', MESSAGES.unknownNode);
+        await repo.markKnown(owner, nodeId, at);
+        return viewOf(repo, owner, at);
+      });
     },
   };
 }

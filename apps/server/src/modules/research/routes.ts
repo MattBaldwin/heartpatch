@@ -16,7 +16,15 @@ export interface ResearchRoutesOptions {
   hooks: AuthHooks;
   /** `Idempotency-Key` support (`registerIdempotency`). */
   idempotency: (fastify: Parameters<FastifyPluginCallback>[0]) => Idempotency;
+  /**
+   * `HP_DEV_SQUISHY_GRANTS`: also register the dev route that marks a node
+   * known. Never in production (`config.ts` refuses it there).
+   */
+  devGrants: boolean;
 }
+
+/** The dev route's body: just the node, no bench. */
+const DevResearchRequestSchema = StartResearchRequestSchema.pick({ nodeId: true });
 
 /** My Research Bench on a Clockwork Isle (#874). Other patches answer `NOT_FOUND`. */
 export const researchRoutes =
@@ -68,6 +76,30 @@ export const researchRoutes =
       },
       async (request) => service.claim(requireUser(request), request.params.mapId),
     );
+
+    if (options.devGrants) {
+      // Dev and test only: a node known now, so a phone or an e2e run can
+      // build the machine it gates without the real tinkering wait.
+      app.post(
+        '/maps/:mapId/dev/research',
+        {
+          schema: {
+            params: MapIdParamsSchema,
+            body: DevResearchRequestSchema,
+            response: { 201: ResearchViewSchema },
+          },
+          preHandler: [requireAuth, rateLimit('dev')],
+        },
+        async (request, reply) => {
+          const research = await service.devKnow(
+            requireUser(request),
+            request.params.mapId,
+            request.body.nodeId,
+          );
+          return reply.code(201).send(research);
+        },
+      );
+    }
 
     done();
   };

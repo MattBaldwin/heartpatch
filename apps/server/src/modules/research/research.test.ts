@@ -74,11 +74,12 @@ describe.skipIf(!url)('the Research Bench (needs DATABASE_URL)', () => {
     clock.setTime(Date.parse(START));
   });
 
-  async function start(): Promise<FastifyInstance> {
+  async function start(env: Record<string, string> = {}): Promise<FastifyInstance> {
     const config = loadConfig({
       NODE_ENV: 'test',
       DATABASE_URL: url!,
       HP_DEV_SQUISHY_GRANTS: 'true',
+      ...env,
     });
     app = await buildApp({ config, db, clock: () => clock, logger: false });
     return app;
@@ -480,4 +481,42 @@ describe.skipIf(!url)('the Research Bench (needs DATABASE_URL)', () => {
     clock.setTime(Date.parse(START) + 2 * HOUR_MS);
     expect((await view(server, kid, mapId)).known).toEqual(['sorting']);
   });
+
+  it('marks a node known from the dev route, only when HP_DEV_SQUISHY_GRANTS is on', async () => {
+    const on = await start();
+    const kid = await player();
+    const mapId = await patch(on, kid);
+    const before = await bag(mapId, kid);
+    const res = await call(on, 'POST', `/maps/${mapId}/dev/research`, kid, { nodeId: 'sorting' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(ResearchViewSchema.parse(res.json())).toMatchObject({ known: ['sorting'], going: null });
+    // No bench, cost or wait: nothing spent, nothing granted.
+    expect(await bag(mapId, kid)).toEqual(before);
+    expect((await view(on, kid, mapId)).known).toEqual(['sorting']);
+    // Twice is fine; an unknown node, a stranger and a Cozy Patch are not.
+    const again = await call(on, 'POST', `/maps/${mapId}/dev/research`, kid, { nodeId: 'sorting' });
+    expect(again.statusCode).toBe(201);
+    const unknown = await call(on, 'POST', `/maps/${mapId}/dev/research`, kid, { nodeId: 'nope' });
+    expect(unknown.statusCode).toBe(404);
+    expect(errorOf(unknown).message).toBe("That research isn't in the tree.");
+    const stranger = await player();
+    expect(
+      (await call(on, 'POST', `/maps/${mapId}/dev/research`, stranger, { nodeId: 'sorting' }))
+        .statusCode,
+    ).toBe(404);
+    const cozy = await patch(on, kid, [], true);
+    expect(
+      (await call(on, 'POST', `/maps/${cozy}/dev/research`, kid, { nodeId: 'sorting' })).statusCode,
+    ).toBe(404);
+    await on.close();
+    app = undefined;
+
+    const off = await start({ HP_DEV_SQUISHY_GRANTS: 'false' });
+    const res2 = await call(off, 'POST', `/maps/${mapId}/dev/research`, kid, {
+      nodeId: 'bright-bulbs',
+    });
+    expect(res2.statusCode).toBe(404);
+    expect((await view(off, kid, mapId)).known).toEqual(['sorting']);
+  });
+  // Refused in production: config.test.ts (HP_DEV_SQUISHY_GRANTS).
 });

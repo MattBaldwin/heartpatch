@@ -515,6 +515,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
           researchRoutes(createResearchService({ db, clock, ...publish }), {
             hooks: authHooks,
             idempotency,
+            devGrants: config.HP_DEV_SQUISHY_GRANTS,
           }),
         );
         // Wires and rails on my Clockwork Isle land (#874).

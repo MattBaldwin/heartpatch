@@ -134,10 +134,11 @@ const E2E_GROUPS = [
     'wardrobe',
     'works',
   ],
-  // ~23.6 iPhone, ~24.0 iPad.
+  // ~23.6 iPhone, ~24.0 iPad; clockwork adds about 2 min (#874 C7, ~1.6 min on iPhone Chromium locally).
   [
     'account-help',
     'audio',
+    'clockwork',
     'far-hollow-relight',
     'fences',
     'home',
