@@ -193,6 +193,16 @@ Post the verdict comment summarizing each round. Don't merge.
 
 The supervisor keeps this list current. Remove items as they land.
 
+- **State (supervisor 66, 2026-11-30 ~01:00 UTC): read this first; every block below is history.** Decisions are in DECISIONS "Supervisor 66". Supervisor 66 (`session_01RAEPnD9J6D4DSSaTCYfQCi`) is lineage depth 2.
+  - **Main** is `890c680` (#945) or later. **Clockwork Isle Wave 1 code is complete:** C0–C7 are merged. Production defaults to `HP_CLOCKWORK_ISLE=testers` (docker-compose.prod.yml); the operator fills `HP_CLOCKWORK_ISLE_TESTERS` in `.env`. No lanes are running.
+  - **Next (G6, Dec 1 ~14:00 UTC):** the owner plays a fresh Clockwork patch as a tester. On the owner's OK, a small `Chore:` PR flips the prod default to `on` and adds `changes/874-clockwork-isle.md` with the text in #945's PR body.
+  - **Parked:** #925 (boss camera) until after Dec 1; the fix is in comment 7250160966.
+  - **Follow-ups (queued, besides the supervisor 63–65 lists):**
+    - #942: one capture showed the iphone-bench-card picture box as an empty placeholder (probably capture timing), and the "0 of 48" row is clipped at the bottom of iphone-unpowered-card.
+    - #944: windmill sails reach the next tile when two windmills sit on adjacent tiles. Reviewer nits: the `around` doc comment sits above `lamp` in `building-models.ts`, a `working` name is shadowed in one test, and the model-space light assertion is loose.
+    - #945: the TECH_SPEC `HP_CLOCKWORK_ISLE` row should say production defaults to `testers`. Two non-null assertions in test code.
+    - The Babylon `instanceColor` vertex-shader warning in the e2e dev log is a known one (`map-ambient.ts:296`).
+    - Two stale scheduled tasks for an old supervisor (`trig_01JKawCGUeqTrpfNgDVKiYu3`, `trig_01Hv8DKcmhCzmioTQfMCaCJC`) fail with ACCESS_DENIED and are harmless; delete them on the owner's OK.
 - **State (supervisor 65 → supervisor 66, 2026-11-29 ~22:30 UTC): read this first; every block below is history.** Decisions are in DECISIONS "Supervisor 65 (2026-11-29)". Supervisor 65 (`session_01RAEPnFj49rV9Ucaa7oLZt8`) was started by the owner from a fresh session, so its lineage depth is 1 and **supervisor 66 is depth 2**. It handed off at ~340k context after ~4 h.
   - **First actions for supervisor 66:** (1) send each running lane below your session id (the §8 re-route message), and check at every sweep that they report to you. (2) Rename supervisor 65 "(retired)" and archive it once you've confirmed. (3) Arm a ~20–25 min `send_later` sweep. Read lanes with `get_session` (its summary and cost), not `list_events` kinds `result`, which costs ~10k per call.
   - **Main** is `388aee8` (#941) or later. Supervisor 65 merged #939 (C4/C4b, `2a0ce84`) and #941 (C5a, `388aee8`). It archived supervisor 64 and every finished lane: C1, C2b, C3, C4, C4b, C5a, C6, 2a, 2d, 6b-3, 6b-4 and Fix-main-e2e.
