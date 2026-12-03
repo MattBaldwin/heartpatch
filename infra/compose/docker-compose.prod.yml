@@ -70,11 +70,10 @@ services:
       # the same way. A value in .env still wins (`off`, or `testers` with
       # HP_MINI_BOSSES_TESTERS).
       HP_MINI_BOSSES: ${HP_MINI_BOSSES:-on}
-      # Clockwork Isle (#874) opens to testers first (plan gate G6), shipped
-      # the same way: only the usernames in HP_CLOCKWORK_ISLE_TESTERS (set in
-      # .env) can make one. A value in .env still wins (`off`, or `on` once
-      # the owner says so).
-      HP_CLOCKWORK_ISLE: ${HP_CLOCKWORK_ISLE:-testers}
+      # Clockwork Isle (#874) is open to every player (owner decision
+      # 2026-12-03), shipped the same way. A value in .env still wins (`off`,
+      # or `testers` with HP_CLOCKWORK_ISLE_TESTERS).
+      HP_CLOCKWORK_ISLE: ${HP_CLOCKWORK_ISLE:-on}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
