@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    # ready_for_review: a draft skips e2e, so marking it ready runs everything.
+    # ready_for_review: a draft skips e2e, so marking it ready runs the iPhone legs.
     # Not `edited`: a title or body edit would cancel the run in progress. A
-    # retargeted stacked PR merges main before it lands, and that push runs all.
+    # retargeted stacked PR merges main before it lands, and that push runs e2e.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
@@ -19,7 +19,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The nightly run has its own group, so a main push landing during it neither
+  # waits behind it nor cancels it.
+  group: ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'run' }}
   # Cancel superseded PR runs, but let every main and nightly run finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -32,7 +34,7 @@ jobs:
   # Which browser tests run, if any (owner decision 2026-12-04, to save
   # Actions minutes):
   #  - a PR to main runs iPhone only. A draft PR, a stacked PR (base isn't
-  #    main: it must merge main, and so run everything, before it can land),
+  #    main: it must merge main, and so run e2e, before it can land),
   #    or one that only changes docs (docs/, root *.md, .claude/) skips them;
   #  - a push to main skips them: the PR already ran them on that code, and
   #    `fast` still runs in full;
