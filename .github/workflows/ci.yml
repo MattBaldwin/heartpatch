@@ -8,13 +8,19 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # Nightly full run (iPhone and iPad) on main, skipped when nothing landed in
+  # the last day. PRs run iPhone only and main pushes skip the browser tests
+  # (owner decision 2026-12-04: Actions minutes ran out on Nov 30).
+  schedule:
+    - cron: '17 6 * * *' # TUNE: 06:17 UTC, after the US evening's merges
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Cancel superseded PR runs, but let every main run finish.
+  # Cancel superseded PR runs, but let every main and nightly run finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -23,11 +29,15 @@ env:
   PLAYWRIGHT_VERSION: 1.63.0
 
 jobs:
-  # Does this PR touch anything the game is built or tested from? A draft PR,
-  # a stacked PR (base isn't main: it must merge main, and so run everything,
-  # before it can land), or one that only changes docs (docs/, root *.md,
-  # .claude/) skips the browser tests;
-  # `fast` still runs in full. Pushes to main always run everything.
+  # Which browser tests run, if any (owner decision 2026-12-04, to save
+  # Actions minutes):
+  #  - a PR to main runs iPhone only. A draft PR, a stacked PR (base isn't
+  #    main: it must merge main, and so run everything, before it can land),
+  #    or one that only changes docs (docs/, root *.md, .claude/) skips them;
+  #  - a push to main skips them: the PR already ran them on that code, and
+  #    `fast` still runs in full;
+  #  - the nightly run and a manual run test iPhone and iPad; the nightly one
+  #    skips everything when no commit landed on main in the last 25 hours.
   # changes/*.md is the in-app What's new, so it counts as game content.
   # --no-renames lists a moved file's old path too, so moving code into docs/
   # still runs e2e. grep reads from a here-string, not a pipe: under pipefail a
@@ -37,6 +47,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       skip_e2e: ${{ steps.diff.outputs.skip_e2e }}
+      projects: ${{ steps.diff.outputs.projects }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,27 +61,44 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # One line per output. A skipped e2e still needs a valid matrix to parse.
+          done_with() {
+            echo "projects=$projects" >> "$GITHUB_OUTPUT"
+            echo "skip_e2e=$1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          projects='["iphone-webkit"]'
+          if [ "$EVENT" = push ]; then
+            echo "Push to main: the PR ran the browser tests; the nightly run covers iPad"
+            done_with true
+          fi
           if [ "$EVENT" != pull_request ]; then
-            echo "skip_e2e=false" >> "$GITHUB_OUTPUT"; exit 0
+            if [ "$EVENT" = schedule ] && [ -z "$(git log --since='25 hours ago' --format=%h -1)" ]; then
+              echo "Nightly: nothing landed on main in the last 25 hours"
+              done_with true
+            fi
+            projects='["iphone-webkit","ipad-webkit"]'
+            done_with false
           fi
           if [ "$DRAFT" = true ]; then
             echo "Draft PR: e2e runs when it's marked ready"
-            echo "skip_e2e=true" >> "$GITHUB_OUTPUT"; exit 0
+            done_with true
           fi
           if [ "$BASE_REF" != main ]; then
             echo "Stacked on $BASE_REF: e2e runs once it targets main"
-            echo "skip_e2e=true" >> "$GITHUB_OUTPUT"; exit 0
+            done_with true
           fi
           files="$(git diff --name-only --no-renames "$BASE...$HEAD")"
           echo "$files"
           if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then
-            echo "skip_e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip_e2e=false" >> "$GITHUB_OUTPUT"
+            done_with true
           fi
+          done_with false
 
-  # Lint, types, unit and DB tests, build: everything but the browser.
+  # Lint, types, unit and DB tests, build: everything but the browser. The
+  # nightly run skips it: the push to main that landed the code already ran it.
   fast:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     # 15 left ~40 s of slack (main's fast job ran 14m19s on Oct 18) and cancelled
     # a green PR mid-test. 25 then ran out under load: on Nov 14, with 4 PRs open,
@@ -160,7 +188,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [iphone-webkit, ipad-webkit]
+        # iPhone on PRs; iPhone and iPad nightly and on a manual run (`changes`).
+        project: ${{ fromJSON(needs.changes.outputs.projects) }}
         # Seven groups of spec files balanced by measured duration (E2E_GROUPS
         # in apps/client/playwright.config.ts), which lists every spec: an
         # unlisted one fails the run. Playwright's --shard splits by test
@@ -259,7 +288,11 @@ jobs:
           echo "changes: ${{ needs.changes.result }}, skip e2e: ${{ needs.changes.outputs.skip_e2e }}"
           echo "fast: ${{ needs.fast.result }}, e2e: ${{ needs.e2e.result }}"
           test "${{ needs.changes.result }}" = success
-          test "${{ needs.fast.result }}" = success
+          if [ "${{ github.event_name }}" = schedule ]; then
+            test "${{ needs.fast.result }}" = skipped
+          else
+            test "${{ needs.fast.result }}" = success
+          fi
           if [ "${{ needs.changes.outputs.skip_e2e }}" = true ]; then
             test "${{ needs.e2e.result }}" = skipped
           else

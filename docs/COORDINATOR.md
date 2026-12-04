@@ -63,7 +63,7 @@ Rulings so far: #372B and #376 are big; #261, #379, #372A and the trail and cave
 ## 3. Merge gates (all required)
 
 1. A reviewer **APPROVE** verdict comment for the **current head** commit.
-2. **CI green** on that same commit.
+2. **CI green** on that same commit, with the PR marked ready (a draft skips the browser tests). PRs run iPhone e2e only; check the latest nightly run on `main` for iPad failures, and treat a red nightly like a red main.
 3. **Cross-PR pass (supervisor):** read the diff against `main` and the other open PRs. Look for lane violations, duplicate helpers, a second way of doing something, naming, and contract changes nobody flagged.
 4. **Decision compliance:** the PR follows every DECISIONS.md entry that applies to it. Spot-check the code, not just the PR body.
 5. **Base is current:** if `main` moved in a way that could interact, the branch has merged `main` and CI is green again.
@@ -160,6 +160,10 @@ pnpm test:e2e if client). DB tests: DATABASE_URL against local Postgres 16.
 
 ## Pull request
 Don't edit docs/DECISIONS.md; put new decisions under `## Decisions` in the PR body (the coordinator records them after merge).
+Open the PR as a **draft**: a draft runs `fast` only, so in-progress pushes don't start the browser
+tests. Batch your commits: push when a commit is ready for review, not after every small fix. Mark it
+ready for review (`gh api repos/mattbaldwin/heartpatch/pulls/<n>/ccr/ready_for_review`) once the
+reviewer approves; that runs the iPhone e2e. iPad e2e runs nightly on main (owner decision 2026-12-04).
 Title `#{N}: <summary>`, `Closes #{N}` (or `Part of #{N}` + what remains), deps with reasons,
 "How to test on iPhone" for client work, "Coordinator notes".
 

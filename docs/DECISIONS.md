@@ -2910,3 +2910,10 @@ Supervisor 66 (`session_01RAEPnD9J6D4DSSaTCYfQCi`) was started by supervisor 65 
 - **Dev routes share one rate-limit bucket:** every `/dev/...` route uses `rateLimit('dev')` and is registered only under `HP_DEV_SQUISHY_GRANTS`, as `dev/items` is. #945's `dev/research` follows this.
 - **Capture-script-only commits after an APPROVE** (renaming files to carry the tier, reframing) need no extra reviewer round. Any game-code commit still does (Supervisor 63 ruling).
 - **Capture tier in the file name:** render-checks fail a capture set whose tier appears only in a README. The tier goes in each file name (`-high`) or in an overlay.
+
+## CI minutes (owner, 2026-12-04)
+
+GitHub Actions minutes ran out on Nov 30. Nov 27–30 used about 27,800 runner-minutes: 85% on the 14 e2e legs, 30% on PR runs cancelled by a newer push, and 7,500 minutes re-running the full suite on `main` after merges that had already passed it. The owner approved three changes:
+- **A push to `main` runs `fast` only.** Its PR already ran the browser tests on that code.
+- **PRs run the iPhone e2e only.** A nightly run (06:17 UTC) and a manual run test iPhone and iPad on `main`. The nightly run skips everything, `fast` included, when nothing landed in the last 25 hours. An iPad-only failure surfaces in the nightly run, and a red nightly counts as a red main.
+- **Lanes open PRs as drafts** and mark them ready once the reviewer approves, so in-progress pushes run `fast` only. They push when a commit is ready for review, not after every small fix.
