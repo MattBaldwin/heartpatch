@@ -30,15 +30,20 @@ export interface BossPicker extends TileActions {
  * `other`'s actions everywhere except the boss's tile, where the boss card is
  * the one state: "Let's go!" or its own refusal, never also "Too far away!"
  * from the land rules. The server doesn't forbid claiming the tile, so this is
- * a product call (one state per tile): claiming it waits until the visit ends.
+ * a product call (one state per tile): claiming or challenging it waits until
+ * the visit ends. On my own land (a boss stands on claimed land when the patch
+ * is full) the land rules stay under the boss card, so I can still see, add
+ * and bring home its guards.
  */
 export function exceptBossTile(
   picker: Pick<BossPicker, 'claims'>,
   other: TileActions,
+  me: () => string | null,
 ): TileActions {
   return {
     show: (container, tile, view) => {
-      if (picker.claims(tile)) {
+      const mine = tile.ownerUserId !== null && tile.ownerUserId === me();
+      if (picker.claims(tile) && !mine) {
         other.hide();
         container.replaceChildren();
         return;
@@ -54,14 +59,16 @@ export function exceptBossTile(
 /**
  * The info panel's lines for the boss's tile: just the land's name and kind.
  * The wild guards and the gatherer line are about ordinary wild land, and the
- * boss card says the rest.
+ * boss card says the rest. On claimed land the gatherer line stays: its owner's
+ * squishies can still gather there.
  */
 export function bossTileInfo<T extends { guardians: string | null; gatherer: string | null }>(
   picker: Pick<BossPicker, 'claims'>,
   info: T,
-  tile: { q: number; r: number },
+  tile: { q: number; r: number; ownerUserId: string | null },
 ): T {
-  return picker.claims(tile) ? { ...info, guardians: null, gatherer: null } : info;
+  if (!picker.claims(tile)) return info;
+  return { ...info, guardians: null, gatherer: tile.ownerUserId === null ? null : info.gatherer };
 }
 
 /** The patch bar on the map view's Christmas Eve entry, or null before the bar opens (`opensAt` alone) or off the Eve. */

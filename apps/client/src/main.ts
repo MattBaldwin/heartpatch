@@ -1600,7 +1600,7 @@ const maps = createMapScreen({
     fences.tileActions,
     roads.tileActions,
     lines.tileActions,
-    exceptBossTile(bossPicker, territory.tileActions),
+    exceptBossTile(bossPicker, territory.tileActions, () => signedIn?.id ?? null),
     jobs.tileActions,
     journeys.tileActions,
     // On a patch-mate's home in the Halloween season (#515).

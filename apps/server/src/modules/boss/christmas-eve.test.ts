@@ -92,6 +92,18 @@ describe.skipIf(!url)('the Christmas Eve visit (#37 X1, needs DATABASE_URL)', ()
       where: (t, { and: all, eq: is }) => all(is(t.mapId, mapId), is(t.windowId, windowId)),
     });
 
+  it('visits a patch that claimed every tile', async () => {
+    await h.start();
+    h.clock.setTime(DENVER('2026-12-24T15:30:00').getTime());
+    const owner = await h.player();
+    const mapId = await h.patch(owner);
+    await h.grow(mapId, owner, 6);
+    await db.execute(`update tiles set owner_user_id = '${owner.id}' where map_id = '${mapId}'`);
+    h.clock.setTime(DENVER('2026-12-24T16:01:00').getTime());
+    expect(await h.sweep([mapId])).toBe(1);
+    expect((await visitOf(owner, mapId))!.event?.kind).toBe('christmas-eve');
+  });
+
   it('opens for a patch made that afternoon, with the gates lowered for it only', async () => {
     await h.start();
     // A brand-new patch on Christmas Eve afternoon, its Partner small.

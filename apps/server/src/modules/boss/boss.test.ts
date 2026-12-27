@@ -5,6 +5,7 @@ import {
   BossVisitResponseSchema,
   CatalogResponseSchema,
   GAME_DATA,
+  hexKey,
   JoinMapResponseSchema,
   MapResponseSchema,
   isWater,
@@ -21,12 +22,24 @@ import {
   bossWeekOf,
   type BossEventRules,
 } from '@heartpatch/shared/server';
+import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { loadConfig } from '../../config.js';
 import { createDbClient, type Database, type DbClient } from '../../db/client.js';
-import { buildings, keepers, sessions, squishies, users } from '../../db/schema.js';
+import {
+  buildings,
+  fenceSegments,
+  gatherJobs,
+  keepers,
+  sessions,
+  squishies,
+  tileClears,
+  tileDefenders,
+  tiles,
+  users,
+} from '../../db/schema.js';
 import { instantOfLocalDate, localDate } from '../../lib/time.js';
 import { PUBLIC_VIEWS, publicViewFor } from '../../ws/public-views.js';
 import { SESSION_COOKIE } from '../auth/limits.js';
@@ -316,6 +329,71 @@ describe.skipIf(!url)('mini-boss visits and fights (#190b, needs DATABASE_URL)',
     expect(groups[0]).toHaveLength(neutral!.length - 3);
     expect(groups[1]).toHaveLength(gap!.length - 1);
     expect(groups.slice(2)).toEqual([[hex(free!)], [hex(guarded!)], [hex(gap![0]!)]]);
+  });
+
+  it('counts a gatherer, guard, fence, gather or clear as busy, but not ones that ended', async () => {
+    const { server } = await start();
+    const owner = await player();
+    const mapId = await patch(server, owner);
+    const repo = createBossRepo(db);
+    const spots = (await repo.groundTiles(mapId))[0]!.slice(0, 7);
+    const all = await db.query.tiles.findMany({ where: (t, { eq: is }) => is(t.mapId, mapId) });
+    const ids = spots.map((h) => all.find((t) => t.q === h.q && t.r === h.r)!.id);
+    const [worked, guarded, fenced, gathering, clearing, gathered, cleared] = ids;
+    await db.update(tiles).set({ ownerUserId: owner.id }).where(inArray(tiles.id, ids));
+
+    await grow(mapId, owner, 5, [5]);
+    const [worker, guard] = await db.query.squishies.findMany({
+      where: (t, { eq: is }) => is(t.mapId, mapId),
+    });
+    const at = clock;
+    await db
+      .update(squishies)
+      .set({ workTileId: worked!, workSince: at, workStartedAt: at })
+      .where(eq(squishies.id, worker!.id));
+    await db
+      .insert(tileDefenders)
+      .values({ mapId, tileId: guarded!, slot: 0, squishyId: guard!.id, assignedAt: at });
+    await db
+      .insert(fenceSegments)
+      .values({
+        mapId,
+        ownerUserId: owner.id,
+        tileId: fenced!,
+        edge: 0,
+        buildingId: 'fence',
+        hp: 1,
+      });
+    const job = {
+      mapId,
+      userId: owner.id,
+      resource: 'timber',
+      items: {},
+      startedAt: at,
+      readyAt: at,
+    };
+    await db.insert(gatherJobs).values([
+      { ...job, tileId: gathering! },
+      { ...job, tileId: gathered!, status: 'collected', endedAt: at },
+    ]);
+    const clear = {
+      mapId,
+      userId: owner.id,
+      fromTerrain: 'forest',
+      tool: 'shovel',
+      drop: {},
+      startedAt: at,
+      readyAt: at,
+    };
+    await db.insert(tileClears).values([
+      { ...clear, tileId: clearing! },
+      { ...clear, tileId: cleared!, endedAt: at, endReason: 'cleared' },
+    ]);
+
+    const [, , quiet, busy] = await repo.groundTiles(mapId);
+    const keys = (group: { q: number; r: number }[]) => group.map(hexKey).sort();
+    expect(keys(busy!)).toEqual(keys(spots.slice(0, 5)));
+    expect(keys(quiet!)).toEqual(keys(spots.slice(5)));
   });
 
   it('opens once, pins its tile, and never tells the patch which boss', async () => {

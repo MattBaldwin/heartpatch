@@ -29,6 +29,7 @@ const fakeBox = () => {
   return { box: { replaceChildren } as unknown as HTMLElement, replaceChildren };
 };
 const view = undefined as never;
+const me = () => 'me';
 
 describe('boss picker claims', () => {
   it('claims only the boss tile while the boss is out', () => {
@@ -58,29 +59,51 @@ describe('exceptBossTile', () => {
   it('keeps the land rules ("Too far away!") off the boss tile: one state, never both', () => {
     const other = landRules();
     const { box, replaceChildren } = fakeBox();
-    exceptBossTile(pickerOf(visit), other.actions).show(box, { q: 1, r: -2 } as never, view);
+    exceptBossTile(pickerOf(visit), other.actions, me).show(
+      box,
+      { q: 1, r: -2, ownerUserId: null } as never,
+      view,
+    );
     expect(other.show).not.toHaveBeenCalled();
     expect(other.hide).toHaveBeenCalled();
     expect(replaceChildren).toHaveBeenCalledWith();
   });
 
+  it('hides Challenge on a boss tile someone else holds, but keeps my own land mine to guard', () => {
+    const { box } = fakeBox();
+    const theirs = landRules();
+    const tile = { q: 1, r: -2, ownerUserId: 'someone' } as never;
+    exceptBossTile(pickerOf(visit), theirs.actions, me).show(box, tile, view);
+    expect(theirs.show).not.toHaveBeenCalled();
+
+    const mine = landRules();
+    const myTile = { q: 1, r: -2, ownerUserId: 'me' } as never;
+    exceptBossTile(pickerOf(visit), mine.actions, me).show(box, myTile, view);
+    expect(mine.show).toHaveBeenCalledWith(box, myTile, view);
+    expect(mine.hide).not.toHaveBeenCalled();
+  });
+
   it('leaves every other tile to the land rules', () => {
     const other = landRules();
     const { box } = fakeBox();
-    exceptBossTile(pickerOf(visit), other.actions).show(box, { q: 0, r: 0 } as never, view);
+    exceptBossTile(pickerOf(visit), other.actions, me).show(box, { q: 0, r: 0 } as never, view);
     expect(other.show).toHaveBeenCalledWith(box, { q: 0, r: 0 }, view);
   });
 
   it('is the land rules everywhere when no boss is out', () => {
     const other = landRules();
     const { box } = fakeBox();
-    exceptBossTile(pickerOf(null), other.actions).show(box, { q: 1, r: -2 } as never, view);
+    exceptBossTile(pickerOf(null), other.actions, me).show(
+      box,
+      { q: 1, r: -2, ownerUserId: null } as never,
+      view,
+    );
     expect(other.show).toHaveBeenCalled();
   });
 
   it('passes hide on', () => {
     const other = landRules();
-    exceptBossTile(pickerOf(visit), other.actions).hide();
+    exceptBossTile(pickerOf(visit), other.actions, me).hide();
     expect(other.hide).toHaveBeenCalled();
   });
 });
@@ -93,12 +116,18 @@ describe('bossTileInfo', () => {
   };
   it('drops the wild guards and gatherer lines on the boss tile only', () => {
     const picker = pickerOf(visit);
-    expect(bossTileInfo(picker, info, { q: 1, r: -2 })).toEqual({
+    expect(bossTileInfo(picker, info, { q: 1, r: -2, ownerUserId: null })).toEqual({
       title: 'Meadow',
       guardians: null,
       gatherer: null,
     });
-    expect(bossTileInfo(picker, info, { q: 0, r: 0 })).toBe(info);
+    expect(bossTileInfo(picker, info, { q: 0, r: 0, ownerUserId: null })).toBe(info);
+  });
+  it('keeps the gatherer line on claimed land, where squishies still gather', () => {
+    expect(bossTileInfo(pickerOf(visit), info, { q: 1, r: -2, ownerUserId: 'someone' })).toEqual({
+      ...info,
+      guardians: null,
+    });
   });
 });
 
