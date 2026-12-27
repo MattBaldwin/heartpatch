@@ -16,7 +16,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { Hex } from '@heartpatch/shared';
+import { isWaterTerrain, type Hex } from '@heartpatch/shared';
 import type { BossTileCandidate } from '@heartpatch/shared/server';
 import { withTransaction, type Executor } from '../../db/client.js';
 import { appendGameEvent, type GameEvent, type NewGameEvent } from '../../db/game-events.js';
@@ -28,11 +28,15 @@ import {
   bossEncounters,
   bossWindows,
   buildings,
+  fenceSegments,
+  gatherJobs,
   mapMembers,
   maps,
   patchTrees,
   speciesSeen,
   squishies,
+  tileClears,
+  tileDefenders,
   tiles,
   users,
 } from '../../db/schema.js';
@@ -104,10 +108,14 @@ export interface BossRepo extends BossBarRepo {
   ) => Promise<string | null>;
   /** The highest Partner level among the patch's active members, or null. */
   topPartnerLevel: (mapId: string) => Promise<number | null>;
-  /** Neutral land a boss could stand on, and Juniper's Gap's tiles as the fallback. */
-  groundTiles: (
-    mapId: string,
-  ) => Promise<{ neutral: BossTileCandidate[]; gap: BossTileCandidate[] }>;
+  /**
+   * Where a boss could stand, best group first: neutral land, neutral
+   * Juniper's Gap, then (so a patch that claimed everything still gets its
+   * visit) claimed land with nothing going on, any other claimed land and the
+   * claimed Gap. Never a home, a village, a trading post or water. Standing on
+   * a tile changes nothing about it: its owner keeps it.
+   */
+  groundTiles: (mapId: string) => Promise<BossTileCandidate[][]>;
   /** Each active member's Heart Seed. */
   homes: (mapId: string) => Promise<Hex[]>;
   /** Mini-boss fights the Keeper started since `since` that weren't called off (tries). */
@@ -441,21 +449,67 @@ export function createBossRepo(db: Executor): BossRepo {
     },
 
     groundTiles: async (mapId) => {
+      // Something's going on here: a building, a fence, a guard, a gatherer,
+      // a gather or a clear.
+      const busy = or(
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(buildings)
+            .where(eq(buildings.tileId, tiles.id)),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(fenceSegments)
+            .where(eq(fenceSegments.tileId, tiles.id)),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(tileDefenders)
+            .where(eq(tileDefenders.tileId, tiles.id)),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(squishies)
+            .where(eq(squishies.workTileId, tiles.id)),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(gatherJobs)
+            .where(and(eq(gatherJobs.tileId, tiles.id), eq(gatherJobs.status, 'active'))),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(tileClears)
+            .where(and(eq(tileClears.tileId, tiles.id), isNull(tileClears.endedAt))),
+        ),
+      );
       const rows = await db
-        .select({ q: tiles.q, r: tiles.r, terrain: tiles.terrain })
+        .select({
+          q: tiles.q,
+          r: tiles.r,
+          terrain: tiles.terrain,
+          claimed: sql<boolean>`${tiles.ownerUserId} is not null`,
+          busy: sql<boolean>`${busy}`,
+        })
         .from(tiles)
-        .where(
-          and(
-            eq(tiles.mapId, mapId),
-            isNull(tiles.ownerUserId),
-            isNull(tiles.homeSlot),
-            isNull(tiles.communityId),
-          ),
-        );
-      return {
-        neutral: rows.filter((t) => !NOT_GROUND.includes(t.terrain)),
-        gap: rows.filter((t) => t.terrain === GAP_TERRAIN),
-      };
+        .where(and(eq(tiles.mapId, mapId), isNull(tiles.homeSlot), isNull(tiles.communityId)));
+      const isGap = (t: BossTileCandidate) => t.terrain === GAP_TERRAIN;
+      const land = rows.filter(
+        (t) => !NOT_GROUND.includes(t.terrain) && !isWaterTerrain(t.terrain),
+      );
+      return [
+        land.filter((t) => !t.claimed),
+        rows.filter((t) => isGap(t) && !t.claimed),
+        land.filter((t) => t.claimed && !t.busy),
+        land.filter((t) => t.claimed && t.busy),
+        rows.filter((t) => isGap(t) && t.claimed),
+      ];
     },
 
     homes: async (mapId) => {

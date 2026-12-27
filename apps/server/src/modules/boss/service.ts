@@ -4,6 +4,7 @@ import {
   type BossVisit,
   type BossVisitEvent,
   type BossWindowKind,
+  type Hex,
   type PublicUser,
 } from '@heartpatch/shared';
 import {
@@ -242,6 +243,24 @@ async function lockEveBar(
   return repo.lockBar(window.mapId, window.windowId);
 }
 
+/**
+ * The tile this week's boss stands on: the fairest one in the best group that
+ * has any (`groundTiles`), so a fully claimed patch still gets its visit.
+ */
+async function standingTile(
+  repo: Pick<BossRepo, 'groundTiles' | 'homes'>,
+  map: Pick<BossMapRow, 'id' | 'seed'>,
+  week: string,
+  boss: PlannedVisit['boss'],
+): Promise<Hex | null> {
+  const homes = await repo.homes(map.id);
+  for (const group of await repo.groundTiles(map.id)) {
+    const tile = bossTileFor(map.seed, week, boss, group, homes);
+    if (tile) return tile;
+  }
+  return null;
+}
+
 export function createBossService(options: BossServiceOptions): BossService {
   const { db, battles } = options;
   const rules = options.rules ?? BOSS_EVENTS;
@@ -327,11 +346,7 @@ export function createBossService(options: BossServiceOptions): BossService {
     const { minPartnerLevel } = bossGatesFor(plan.kind, rules);
     const top = await repo.topPartnerLevel(map.id);
     if (top === null || (minPartnerLevel !== null && top < minPartnerLevel)) return null;
-    const ground = await repo.groundTiles(map.id);
-    const homes = await repo.homes(map.id);
-    const tile =
-      bossTileFor(map.seed, week, plan.boss, ground.neutral, homes) ??
-      bossTileFor(map.seed, week, plan.boss, ground.gap, homes);
+    const tile = await standingTile(repo, map, week, plan.boss);
     if (!tile) return null;
     const opened = await repo.transaction(async (tx, inner) => {
       const row = await tx.insertWindow({
@@ -514,11 +529,7 @@ export function createBossService(options: BossServiceOptions): BossService {
       if (!speciesId) throw new AppError('NOT_FOUND', MESSAGES.gone);
       let tile = pinned ? { q: pinned.q, r: pinned.r } : null;
       if (!tile && plan) {
-        const ground = await repo.groundTiles(mapId);
-        const homes = await repo.homes(mapId);
-        tile =
-          bossTileFor(map.seed, week, plan.boss, ground.neutral, homes) ??
-          bossTileFor(map.seed, week, plan.boss, ground.gap, homes);
+        tile = await standingTile(repo, map, week, plan.boss);
       }
       if (!tile) throw new AppError('NOT_FOUND', MESSAGES.gone);
       const where = tile;

@@ -117,14 +117,14 @@ export function christmasEveVisitFor(
   return { boss: { speciesId, terrains: eve.terrains }, opensOn, closesOn: addDays(opensOn, 1) };
 }
 
-/** A tile a boss could stand on: neutral land, with its terrain. */
+/** A tile a boss could stand on, with its terrain. */
 export interface BossTileCandidate extends Hex {
   terrain: string;
 }
 
 /**
- * Where a boss stands (#190 plan §2): among the candidates (neutral land,
- * picked by the caller), those whose terrain the boss likes if any, and of
+ * Where a boss stands (#190 plan §2): among the candidates (picked by the
+ * caller, neutral land first), those whose terrain the boss likes if any, and of
  * those the tiles whose farthest member home is nearest (fair to everyone);
  * the seed breaks ties. Null with no candidates.
  */

@@ -7,6 +7,7 @@ import {
   GAME_DATA,
   JoinMapResponseSchema,
   MapResponseSchema,
+  isWater,
   replayBattle,
   type PlayerBattle,
   type PublicUser,
@@ -25,7 +26,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vi
 import { buildApp } from '../../app.js';
 import { loadConfig } from '../../config.js';
 import { createDbClient, type Database, type DbClient } from '../../db/client.js';
-import { keepers, sessions, squishies, users } from '../../db/schema.js';
+import { buildings, keepers, sessions, squishies, users } from '../../db/schema.js';
 import { instantOfLocalDate, localDate } from '../../lib/time.js';
 import { PUBLIC_VIEWS, publicViewFor } from '../../ws/public-views.js';
 import { SESSION_COOKIE } from '../auth/limits.js';
@@ -35,6 +36,7 @@ import { newSessionToken } from '../auth/secrets.js';
 import { EVOLUTION_STEPS } from '../care/service.js';
 import { grantItems } from '../inventory/service.js';
 import { REAL_BAG_IS_REAL, REAL_BAG_RULES, bossHarness } from '../../../tests/boss.js';
+import { createBossRepo } from './repo.js';
 import { BossLooksResponseSchema } from './routes.js';
 
 const url = inject('testDatabaseUrl');
@@ -249,6 +251,71 @@ describe.skipIf(!url)('mini-boss visits and fights (#190b, needs DATABASE_URL)',
     await toVisit(smallMap);
     expect(await visit(again.server, small, smallMap)).toBeNull();
     expect(await appeared(smallMap)).toBe(0);
+  });
+
+  it('still visits a patch that claimed everything, on quiet land, and leaves the land alone', async () => {
+    const { server, sweep } = await start();
+    const owner = await player();
+    const mapId = await patch(server, owner);
+    await grow(mapId, owner, 20);
+    // Every tile is claimed, Juniper's Gap too, and all but one has a building.
+    await db.execute(
+      `update tiles set owner_user_id = '${owner.id}' where map_id = '${mapId}' and home_slot is null`,
+    );
+    const land = await db.query.tiles.findMany({
+      where: (t, { and, eq: is, isNull }) =>
+        and(is(t.mapId, mapId), isNull(t.homeSlot), isNull(t.communityId)),
+    });
+    const ground = land.filter((t) => !['trading-post', 'junipers-gap'].includes(t.terrain));
+    const [quiet, ...built] = ground;
+    await db.insert(buildings).values(
+      built.map((t) => ({
+        mapId,
+        ownerUserId: owner.id,
+        tileId: t.id,
+        buildingId: 'hearthfire',
+        kind: 'hearthfire',
+        spot: 0,
+      })),
+    );
+    await toVisit(mapId);
+    expect(await sweep([mapId])).toBe(1);
+    const boss = (await visit(server, owner, mapId))!;
+    expect(boss.tile).toEqual({ q: quiet!.q, r: quiet!.r });
+    const after = await db.query.tiles.findFirst({ where: (t, { eq: is }) => is(t.id, quiet!.id) });
+    expect(after).toEqual(quiet);
+    expect((await fight(server, owner, mapId)).statusCode).toBe(201);
+  });
+
+  it('picks ground best first: neutral land, the Gap, quiet land, busy land, the claimed Gap', async () => {
+    const { server } = await start();
+    const owner = await player();
+    const mapId = await patch(server, owner);
+    const repo = createBossRepo(db);
+    const [neutral, gap, ...claimed] = await repo.groundTiles(mapId);
+    expect(neutral!.length).toBeGreaterThan(3);
+    expect(gap!.length).toBeGreaterThan(0);
+    expect(claimed).toEqual([[], [], []]);
+
+    // Water is never ground, claimed or not (a Wild Isle's sea and rivers).
+    const [wet, guarded, free] = neutral!;
+    const at = (t: { q: number; r: number }) =>
+      `map_id = '${mapId}' and q = ${String(t.q)} and r = ${String(t.r)}`;
+    const water = GAME_DATA.terrains.find((t) => isWater(t))!.id;
+    await db.execute(`update tiles set terrain = '${water}' where ${at(wet!)}`);
+    for (const t of [guarded!, free!, gap![0]!]) {
+      await db.execute(`update tiles set owner_user_id = '${owner.id}' where ${at(t)}`);
+    }
+    await grow(mapId, owner, 5, []);
+    await db.execute(
+      `update squishies set work_since = now(), work_started_at = now(), work_tile_id = (select id from tiles where ${at(guarded!)}) where map_id = '${mapId}'`,
+    );
+    const groups = (await repo.groundTiles(mapId)).map((g) => g.map(({ q, r }) => ({ q, r })));
+    const hex = ({ q, r }: { q: number; r: number }) => ({ q, r });
+    expect(groups.flat()).not.toContainEqual(hex(wet!));
+    expect(groups[0]).toHaveLength(neutral!.length - 3);
+    expect(groups[1]).toHaveLength(gap!.length - 1);
+    expect(groups.slice(2)).toEqual([[hex(free!)], [hex(guarded!)], [hex(gap![0]!)]]);
   });
 
   it('opens once, pins its tile, and never tells the patch which boss', async () => {
